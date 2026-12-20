@@ -1,0 +1,213 @@
+<?php
+/**
+ * The entries table: insert, read, cap, delete (SPEC §9).
+ *
+ * @package Performant\FormsToCrm
+ */
+
+namespace Performant\FormsToCrm;
+
+use RuntimeException;
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery -- The plugin's own table; rows change on every write, so nothing is cached.
+// phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Only the table name is interpolated; values are prepared.
+
+/**
+ * Reads and writes rows of `{prefix}perfcrm_entries`. Times are UTC `Y-m-d H:i:s`.
+ */
+final class Entries {
+
+	const MAX_ENTRIES = 10000;
+	const UNDELIVERED = array( 'queued', 'retry', 'failed' );
+
+	/**
+	 * The table's name for the current site.
+	 */
+	public static function table(): string {
+		global $wpdb;
+		return $wpdb->prefix . 'perfcrm_entries';
+	}
+
+	/**
+	 * Whether the table exists for the current site.
+	 */
+	public static function table_exists(): bool {
+		global $wpdb;
+		$table = self::table();
+		return $table === $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $table ) ) );
+	}
+
+	/**
+	 * Insert a row, first making room under the cap (F3 step 7).
+	 *
+	 * @param array<string, scalar|null> $row Column => value.
+	 * @return int The new row's id.
+	 * @throws RuntimeException When the insert fails.
+	 */
+	public static function insert( array $row ): int {
+		global $wpdb;
+		self::make_room();
+		if ( false === $wpdb->insert( self::table(), $row ) ) {
+			throw new RuntimeException( esc_html( (string) $wpdb->last_error ) );
+		}
+		return (int) $wpdb->insert_id;
+	}
+
+	/**
+	 * At or over the cap, delete one row: finished first, then failed, then waiting, oldest first.
+	 * Deleting an undelivered row is counted in `perfcrm_state['dropped']`.
+	 */
+	private static function make_room(): void {
+		global $wpdb;
+		$table = self::table();
+		$max   = (int) apply_filters( 'perfcrm_max_entries', self::MAX_ENTRIES );
+		if ( (int) self::quietly( fn() => $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ) ) < $max ) {
+			return;
+		}
+		$victim = $wpdb->get_row(
+			"SELECT id, status FROM {$table}
+			ORDER BY CASE WHEN status IN ('sent','skipped') THEN 0 WHEN status = 'failed' THEN 1 ELSE 2 END, id ASC
+			LIMIT 1",
+			ARRAY_A
+		);
+		if ( ! is_array( $victim ) ) {
+			return;
+		}
+		$wpdb->delete( $table, array( 'id' => (int) $victim['id'] ), array( '%d' ) );
+		if ( in_array( $victim['status'], self::UNDELIVERED, true ) ) {
+			$state            = (array) get_option( 'perfcrm_state', array() );
+			$state['dropped'] = (int) ( $state['dropped'] ?? 0 ) + 1;
+			update_option( 'perfcrm_state', $state, false );
+		}
+	}
+
+	/**
+	 * One row.
+	 *
+	 * @param int $id Row id.
+	 * @return array<string, string|null>|null
+	 */
+	public static function get( int $id ): ?array {
+		global $wpdb;
+		$table = self::table();
+		$row   = self::quietly( fn() => $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A ) );
+		return is_array( $row ) ? $row : null;
+	}
+
+	/**
+	 * Change some columns of one row.
+	 *
+	 * @param int                        $id      Row id.
+	 * @param array<string, scalar|null> $columns Column => value.
+	 */
+	public static function update( int $id, array $columns ): bool {
+		global $wpdb;
+		return false !== $wpdb->update( self::table(), $columns, array( 'id' => $id ), null, array( '%d' ) );
+	}
+
+	/**
+	 * Delete rows by id.
+	 *
+	 * @param int[] $ids Row ids.
+	 * @return int Rows deleted.
+	 */
+	public static function delete( array $ids ): int {
+		global $wpdb;
+		$ids = array_values( array_filter( array_map( 'intval', $ids ), static fn( int $id ): bool => $id > 0 ) );
+		if ( array() === $ids ) {
+			return 0;
+		}
+		$table        = self::table();
+		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		return (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE id IN ({$placeholders})", $ids ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The placeholders are built above.
+	}
+
+	/**
+	 * Delete every row.
+	 *
+	 * @return int Rows deleted.
+	 */
+	public static function delete_all(): int {
+		global $wpdb;
+		$table = self::table();
+		return (int) $wpdb->query( "DELETE FROM {$table}" );
+	}
+
+	/**
+	 * Rows due to be sent: queued or retry, next_try reached, earliest first.
+	 *
+	 * @param string $now   UTC time.
+	 * @param int    $limit Most rows to return.
+	 * @return array<int, array<string, string|null>>
+	 */
+	public static function due( string $now, int $limit ): array {
+		global $wpdb;
+		$table = self::table();
+		$rows  = self::quietly(
+			fn() => $wpdb->get_results(
+				$wpdb->prepare(
+					"SELECT * FROM {$table} WHERE status IN ('queued','retry') AND next_try <= %s ORDER BY next_try ASC, id ASC LIMIT %d",
+					$now,
+					max( 0, $limit )
+				),
+				ARRAY_A
+			)
+		);
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * The lowest next_try of the rows waiting to retry.
+	 */
+	public static function earliest_retry(): ?string {
+		global $wpdb;
+		$table = self::table();
+		$value = self::quietly( fn() => $wpdb->get_var( "SELECT MIN(next_try) FROM {$table} WHERE status = 'retry'" ) );
+		return is_string( $value ) ? $value : null;
+	}
+
+	/**
+	 * Row counts by status, in one query.
+	 *
+	 * @return array<string, int>
+	 */
+	public static function count_by_status(): array {
+		global $wpdb;
+		$table  = self::table();
+		$rows   = self::quietly( fn() => $wpdb->get_results( "SELECT status, COUNT(*) AS n FROM {$table} GROUP BY status", ARRAY_A ) );
+		$counts = array();
+		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
+			$counts[ (string) $row['status'] ] = (int) $row['n'];
+		}
+		return $counts;
+	}
+
+	/**
+	 * Rows not yet delivered (queued, retry, failed); with a CRM, only those made for another CRM (F1's switch check).
+	 *
+	 * @param string|null $other_than_crm Count only rows whose crm differs from this one.
+	 */
+	public static function count_undelivered( ?string $other_than_crm = null ): int {
+		global $wpdb;
+		$table = self::table();
+		$sql   = "SELECT COUNT(*) FROM {$table} WHERE status IN ('queued','retry','failed')";
+		if ( null !== $other_than_crm ) {
+			$sql = $wpdb->prepare( $sql . ' AND crm <> %s', $other_than_crm ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared here.
+		}
+		return (int) self::quietly( fn() => $wpdb->get_var( $sql ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared above.
+	}
+
+	/**
+	 * Run a read with database errors kept quiet: a missing table reads as empty (the status header reports it).
+	 *
+	 * @param callable(): mixed $read The read.
+	 * @return mixed
+	 */
+	private static function quietly( callable $read ) {
+		global $wpdb;
+		$suppressed = $wpdb->suppress_errors( true );
+		$result     = $read();
+		$wpdb->suppress_errors( $suppressed );
+		return $result;
+	}
+}

@@ -17,3 +17,4 @@ Performant Forms to CRM is in development and not yet released.
 
 = 0.1.0 =
 * In development.
+* Activation creates the entries table; uninstall removes the table, the options and the scheduled jobs on every site ("Keep settings" keeps the mappings and the settings).

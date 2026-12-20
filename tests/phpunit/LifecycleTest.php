@@ -1,0 +1,184 @@
+<?php
+/**
+ * Activation, the schema version, deactivation, uninstall and multisite (SPEC §14).
+ *
+ * @package Performant\FormsToCrm
+ */
+
+// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Tests read and drop our own table directly.
+
+namespace Performant\FormsToCrm\Tests;
+
+use Performant\FormsToCrm\Entries;
+use Performant\FormsToCrm\Lifecycle;
+use Performant\FormsToCrm\Tests\Support\RealTables;
+use WP_UnitTestCase;
+
+require_once __DIR__ . '/Support/RealTables.php';
+
+/**
+ * Covers Lifecycle.
+ */
+class LifecycleTest extends WP_UnitTestCase {
+
+	use RealTables;
+
+	public function set_up() {
+		parent::set_up();
+		$this->use_real_tables();
+		Lifecycle::uninstall();
+	}
+
+	public function tear_down() {
+		Lifecycle::uninstall();
+		Lifecycle::ensure_installed();
+		$this->remove_our_options();
+		parent::tear_down();
+	}
+
+	public function test_activation_creates_the_table_and_sets_the_version() {
+		global $wpdb;
+		Lifecycle::activate();
+
+		$table   = Entries::table();
+		$columns = $wpdb->get_col( "SHOW COLUMNS FROM {$table}" );
+		$this->assertSame(
+			array( 'id', 'source', 'form_id', 'created', 'status', 'reason', 'attempts', 'next_try', 'sent_at', 'crm', 'crm_id', 'crm_new', 'fields', 'last_code', 'last_error', 'email', 'payload' ),
+			$columns
+		);
+
+		$indexes = array();
+		foreach ( $wpdb->get_results( "SHOW INDEX FROM {$table}", ARRAY_A ) as $index ) {
+			$indexes[ $index['Key_name'] ][] = $index['Column_name'];
+		}
+		$this->assertSame(
+			array(
+				'PRIMARY'             => array( 'id' ),
+				'status_next_try'     => array( 'status', 'next_try' ),
+				'created'             => array( 'created' ),
+				'email'               => array( 'email' ),
+				'source_form_created' => array( 'source', 'form_id', 'created' ),
+			),
+			$indexes
+		);
+
+		$this->assertSame( '1', get_option( 'perfcrm_db_version' ) );
+		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", 'perfcrm_db_version' ) );
+		$this->assertContains( $autoload, array( 'yes', 'on', 'auto-on' ) );
+	}
+
+	public function test_a_second_run_changes_nothing() {
+		global $wpdb;
+		$this->assertTrue( Lifecycle::ensure_installed() );
+		$table  = Entries::table();
+		$before = $wpdb->get_row( "SHOW CREATE TABLE {$table}", ARRAY_N );
+		$this->assertIsArray( $before );
+		$queries = $wpdb->num_queries;
+
+		$this->assertTrue( Lifecycle::ensure_installed() );
+
+		$this->assertSame( $queries, $wpdb->num_queries, 'An installed site makes no query.' );
+		$this->assertSame( $before, $wpdb->get_row( "SHOW CREATE TABLE {$table}", ARRAY_N ) );
+		$this->assertSame( '1', get_option( 'perfcrm_db_version' ) );
+	}
+
+	public function test_a_failed_create_returns_an_error_and_leaves_the_version_unset() {
+		$table = Entries::table();
+		$break = static function ( $query ) use ( $table ) {
+			return 0 === strpos( ltrim( $query ), 'CREATE TABLE' ) ? str_replace( $table, 'perfcrm entries', $query ) : $query;
+		};
+		add_filter( 'query', $break );
+		$result = Lifecycle::ensure_installed();
+		remove_filter( 'query', $break );
+
+		$this->assertWPError( $result );
+		$this->assertSame( 'perfcrm_table_missing', $result->get_error_code() );
+		$this->assertNotSame( '', $result->get_error_message() );
+		$this->assertFalse( get_option( 'perfcrm_db_version' ) );
+		$this->assertFalse( $this->table_exists( $table ) );
+
+		$this->assertTrue( Lifecycle::ensure_installed(), 'The next call tries again.' );
+		$this->assertTrue( $this->table_exists( $table ) );
+	}
+
+	public function test_deactivation_keeps_the_table_and_the_options() {
+		Lifecycle::activate();
+		$this->add_every_option();
+
+		Lifecycle::deactivate();
+
+		$this->assertTrue( $this->table_exists( Entries::table() ) );
+		$this->assertCount( 8, $this->our_options() );
+	}
+
+	public function test_uninstall_removes_the_table_every_option_and_the_jobs() {
+		Lifecycle::activate();
+		$this->add_every_option();
+		wp_schedule_event( time() + 60, 'hourly', 'perfcrm_send' );
+		wp_schedule_single_event( time() + 60, 'perfcrm_cleanup', array( 'x' ) );
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( array(), $this->our_options() );
+		$this->assertFalse( $this->table_exists( Entries::table() ) );
+		$this->assertSame( array(), $this->our_cron_hooks() );
+	}
+
+	public function test_uninstall_with_keep_settings_keeps_only_the_mappings_the_settings_and_that_choice() {
+		Lifecycle::activate();
+		$this->add_every_option();
+		update_option( 'perfcrm_keep_data', '1', false );
+
+		Lifecycle::uninstall();
+
+		$this->assertSame( array( 'perfcrm_keep_data', 'perfcrm_mappings', 'perfcrm_settings' ), $this->our_options() );
+		$this->assertFalse( $this->table_exists( Entries::table() ) );
+	}
+
+	public function test_a_new_site_gets_its_own_table_and_loses_it_when_deleted() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only (bin/check runs the multisite pass).' );
+		}
+		global $wpdb;
+		$network_active = get_site_option( 'active_sitewide_plugins', array() );
+		update_site_option( 'active_sitewide_plugins', array( plugin_basename( PERFCRM_FILE ) => time() ) );
+
+		$site_id = self::factory()->blog->create();
+		$table   = $wpdb->get_blog_prefix( $site_id ) . 'perfcrm_entries';
+		$this->assertTrue( $this->table_exists( $table ) );
+		switch_to_blog( $site_id );
+		$this->assertSame( '1', get_option( 'perfcrm_db_version' ) );
+		restore_current_blog();
+
+		wp_delete_site( $site_id );
+		update_site_option( 'active_sitewide_plugins', $network_active );
+		$this->assertFalse( $this->table_exists( $table ) );
+	}
+
+	/**
+	 * Every option SPEC §9 lists, plus the schema version.
+	 */
+	private function add_every_option(): void {
+		foreach ( array( 'perfcrm_token', 'perfcrm_connection', 'perfcrm_fields', 'perfcrm_mappings', 'perfcrm_settings', 'perfcrm_state' ) as $name ) {
+			update_option( $name, array( 'x' => 1 ), false );
+		}
+		update_option( 'perfcrm_keep_data', '', false );
+	}
+
+	/**
+	 * Our hooks in WP-Cron.
+	 *
+	 * @return string[]
+	 */
+	private function our_cron_hooks(): array {
+		$hooks = array();
+		foreach ( (array) _get_cron_array() as $events ) {
+			foreach ( array_keys( (array) $events ) as $hook ) {
+				if ( 0 === strpos( (string) $hook, 'perfcrm_' ) ) {
+					$hooks[] = (string) $hook;
+				}
+			}
+		}
+		return $hooks;
+	}
+}
