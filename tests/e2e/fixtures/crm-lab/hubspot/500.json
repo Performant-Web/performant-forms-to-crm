@@ -1,0 +1,12 @@
+{
+	"code": 500,
+	"headers": {
+		"content-type": "application/json;charset=utf-8"
+	},
+	"body": {
+		"status": "error",
+		"message": "An internal error occurred.",
+		"correlationId": "lab-500",
+		"category": "INTERNAL_ERROR"
+	}
+}

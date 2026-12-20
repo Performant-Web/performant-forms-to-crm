@@ -1,0 +1,178 @@
+{
+	"code": 200,
+	"headers": {
+		"content-type": "application/json;charset=utf-8"
+	},
+	"body": {
+		"results": [
+			{
+				"name": "email",
+				"label": "Email",
+				"type": "string",
+				"fieldType": "text",
+				"groupName": "contactinformation",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"archivable": true,
+					"readOnlyDefinition": false,
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "firstname",
+				"label": "First name",
+				"type": "string",
+				"fieldType": "text",
+				"groupName": "contactinformation",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"archivable": true,
+					"readOnlyDefinition": false,
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "lastname",
+				"label": "Last name",
+				"type": "string",
+				"fieldType": "text",
+				"groupName": "contactinformation",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"archivable": true,
+					"readOnlyDefinition": false,
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "phone",
+				"label": "Phone number",
+				"type": "string",
+				"fieldType": "text",
+				"groupName": "contactinformation",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"archivable": true,
+					"readOnlyDefinition": false,
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "mobilephone",
+				"label": "Mobile phone number",
+				"type": "string",
+				"fieldType": "text",
+				"groupName": "contactinformation",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"archivable": true,
+					"readOnlyDefinition": false,
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "company",
+				"label": "Company name",
+				"type": "string",
+				"fieldType": "text",
+				"groupName": "contactinformation",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"archivable": true,
+					"readOnlyDefinition": false,
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "jobtitle",
+				"label": "Job title",
+				"type": "string",
+				"fieldType": "text",
+				"groupName": "contactinformation",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"archivable": true,
+					"readOnlyDefinition": false,
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "city",
+				"label": "City",
+				"type": "string",
+				"fieldType": "text",
+				"groupName": "contactinformation",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"archivable": true,
+					"readOnlyDefinition": false,
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "favorite_color",
+				"label": "Favorite color",
+				"type": "string",
+				"fieldType": "text",
+				"groupName": "contactinformation",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"archivable": true,
+					"readOnlyDefinition": false,
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "createdate",
+				"label": "Create date",
+				"type": "datetime",
+				"fieldType": "datetime",
+				"groupName": "contactinformation",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"archivable": true,
+					"readOnlyDefinition": true,
+					"readOnlyValue": true
+				}
+			},
+			{
+				"name": "lifecyclestage",
+				"label": "Lifecycle stage",
+				"type": "enumeration",
+				"fieldType": "select",
+				"groupName": "contactinformation",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"archivable": true,
+					"readOnlyDefinition": false,
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "hs_object_id",
+				"label": "Record ID",
+				"type": "string",
+				"fieldType": "text",
+				"groupName": "contactinformation",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"archivable": true,
+					"readOnlyDefinition": true,
+					"readOnlyValue": true
+				}
+			}
+		]
+	}
+}

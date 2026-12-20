@@ -1,0 +1,22 @@
+{
+	"code": 207,
+	"headers": {
+		"content-type": "application/json;charset=utf-8"
+	},
+	"body": {
+		"status": "COMPLETE",
+		"results": [],
+		"numErrors": 1,
+		"errors": [
+			{
+				"status": "error",
+				"category": "VALIDATION_ERROR",
+				"message": "Property values were not valid",
+				"subCategory": "CONTACT.INVALID_PROPERTY_VALUE",
+				"context": {}
+			}
+		],
+		"startedAt": "2026-12-20T00:00:00.000Z",
+		"completedAt": "2026-12-20T00:00:00.000Z"
+	}
+}
