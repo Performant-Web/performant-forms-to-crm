@@ -1,0 +1,11 @@
+{
+	"_note": "Settings for the factory's WordPress.org readiness check (factory WPORG.md, factory#123). bannedTags: competitors named in SPEC.md section 4, never used as readme tags. allowedHosts: hosts the code may name without a readme 'External services' entry.",
+	"bannedTags": [
+		"hubspot all-in-one marketing",
+		"fluentcrm",
+		"database for contact form 7, wpforms, elementor forms",
+		"integration for hubspot and contact form 7, wpforms, elementor, ninja forms",
+		"integration for pipedrive and contact form 7, wpforms, elementor, ninja forms"
+	],
+	"allowedHosts": []
+}

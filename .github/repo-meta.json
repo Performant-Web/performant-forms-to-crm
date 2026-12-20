@@ -1,0 +1,13 @@
+{
+	"_note": "The repo's About box, kept in code (factory#317): the description is the plugin's one-liner, identical in README.md, readme.txt and the website's plugin page (website#111). Applied to the repo settings by hand until the repo-meta workflow exists.",
+	"description": "Send Contact Form 7, WPForms and Fluent Forms entries to HubSpot or Pipedrive. Each entry shows as sent, waiting or failed, with the reason.",
+	"homepage": "https://performantweb.com/plugins/forms-to-crm",
+	"topics": [
+		"wordpress",
+		"wordpress-plugin",
+		"crm",
+		"hubspot",
+		"pipedrive",
+		"contact-form-7"
+	]
+}
