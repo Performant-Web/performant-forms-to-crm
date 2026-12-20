@@ -7,6 +7,7 @@
 
 namespace Performant\FormsToCrm;
 
+use Performant\FormsToCrm\Core\Jobs;
 use WP_Error;
 use WP_Site;
 
@@ -47,6 +48,7 @@ final class Lifecycle {
 	 * Deactivation keeps everything (SPEC §14).
 	 */
 	public static function deactivate(): void {
+		Jobs::unschedule_all();
 	}
 
 	/**
