@@ -35,4 +35,7 @@ if ( ! Performant\FormsToCrm\Requirements::are_met( PHP_VERSION, get_bloginfo( '
 require_once __DIR__ . '/src/Autoloader.php';
 Performant\FormsToCrm\Autoloader::register( __DIR__ . '/src' );
 
+register_activation_hook( __FILE__, array( 'Performant\\FormsToCrm\\Lifecycle', 'activate' ) );
+register_deactivation_hook( __FILE__, array( 'Performant\\FormsToCrm\\Lifecycle', 'deactivate' ) );
+
 add_action( 'plugins_loaded', array( Performant\FormsToCrm\Plugin::class, 'boot' ) );
