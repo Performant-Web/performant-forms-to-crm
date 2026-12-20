@@ -1,0 +1,12 @@
+{
+	"code": 409,
+	"headers": {
+		"content-type": "application/json;charset=utf-8"
+	},
+	"body": {
+		"status": "error",
+		"message": "Contact already exists. Existing ID: 501",
+		"correlationId": "lab-409",
+		"category": "CONFLICT"
+	}
+}

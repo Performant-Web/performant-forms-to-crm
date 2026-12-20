@@ -1,0 +1,12 @@
+{
+	"code": 477,
+	"headers": {
+		"content-type": "application/json;charset=utf-8"
+	},
+	"body": {
+		"status": "error",
+		"message": "Migration in progress. Please try again later.",
+		"correlationId": "lab-477",
+		"category": "MIGRATION_IN_PROGRESS"
+	}
+}

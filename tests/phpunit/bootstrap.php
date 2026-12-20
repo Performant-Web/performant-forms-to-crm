@@ -23,9 +23,17 @@ require_once $perfcrm_tests_dir . '/includes/functions.php';
 // WooCommerce, when the site has it (bin/dev up with WOOCOMMERCE=on); its tests skip without it.
 $perfcrm_woocommerce = dirname( __DIR__, 3 ) . '/woocommerce/woocommerce.php';
 
+// Contact Form 7 (bin/dev up with CONTACT_FORM_7=on, the default).
+$perfcrm_cf7 = dirname( __DIR__, 3 ) . '/contact-form-7/wp-contact-form-7.php';
+
 tests_add_filter(
 	'muplugins_loaded',
-	static function () use ( $perfcrm_woocommerce ) {
+	static function () use ( $perfcrm_woocommerce, $perfcrm_cf7 ) {
+		// The dev-only CRM lab (SPEC §12): recorded HubSpot answers, a mail switch and the test clock.
+		require_once dirname( __DIR__ ) . '/e2e/fixtures/crm-lab.php';
+		if ( file_exists( $perfcrm_cf7 ) ) {
+			require $perfcrm_cf7;
+		}
 		if ( file_exists( $perfcrm_woocommerce ) ) {
 			require $perfcrm_woocommerce;
 		}

@@ -1,0 +1,12 @@
+{
+	"code": 401,
+	"headers": {
+		"content-type": "application/json;charset=utf-8"
+	},
+	"body": {
+		"status": "error",
+		"message": "Authentication credentials not found. This API supports OAuth 2.0 authentication.",
+		"correlationId": "lab-401",
+		"category": "INVALID_AUTHENTICATION"
+	}
+}

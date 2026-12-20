@@ -1,0 +1,14 @@
+{
+	"code": 429,
+	"headers": {
+		"content-type": "application/json;charset=utf-8",
+		"retry-after": "1"
+	},
+	"body": {
+		"status": "error",
+		"message": "You have reached your secondly limit.",
+		"errorType": "RATE_LIMIT",
+		"correlationId": "lab-429",
+		"policyName": "SECONDLY"
+	}
+}
