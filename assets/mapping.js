@@ -167,6 +167,35 @@
 	}
 	editor( document.getElementById( 'perfcrm-mapping' ) );
 
+	// The foot: keep settings and retention, saved through POST /settings.
+	var foot = document.querySelector( '[data-perfcrm-settings]' );
+	if ( foot ) {
+		foot.addEventListener( 'submit', function ( event ) {
+			event.preventDefault();
+			var save = foot.querySelector( '[type="submit"]' );
+			save.disabled = true;
+			apiFetch( {
+				path: '/performant-crm/v1/settings',
+				method: 'POST',
+				data: {
+					keep_data: foot.elements.keep_data.checked,
+					retention_days: parseInt( foot.elements.retention_days.value, 10 ),
+				},
+			} ).then(
+				function ( response ) {
+					try {
+						window.sessionStorage.setItem( KEY, ( response && response.message ) || '' );
+					} catch ( e ) {}
+					window.location.reload();
+				},
+				function ( error ) {
+					save.disabled = false;
+					show( 'error', ( error && error.message ) || 'Error' );
+				}
+			);
+		} );
+	}
+
 	// The Entries tab's bulk actions: the ticked rows go to the chosen action's route.
 	document.addEventListener( 'click', function ( event ) {
 		var apply = event.target.closest && event.target.closest( '.perfcrm-entries .bulkactions .button.action' );

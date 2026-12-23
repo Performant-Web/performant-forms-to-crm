@@ -9,10 +9,11 @@ namespace Performant\FormsToCrm;
 
 use Performant\FormsToCrm\Core\Clock;
 use Performant\FormsToCrm\Core\Jobs;
+use Performant\FormsToCrm\Jobs\CleanupJob;
 use Performant\FormsToCrm\Jobs\SendJob;
 
 /**
- * Picks the first matching line of F7's table. Milestone 1's lines; `dropped` and "forms need attention" come later.
+ * Picks the first matching line of F7's table. Milestone 1's lines, `dropped` and "forms need attention".
  */
 final class Status {
 
@@ -150,6 +151,10 @@ final class Status {
 			);
 			return $line;
 		}
+		$dropped = (int) ( self::state()['dropped'] ?? 0 );
+		if ( $dropped > 0 ) {
+			return self::dropped( $dropped );
+		}
 		$paused = SendJob::paused_until();
 		if ( null !== $paused ) {
 			/* translators: 1: the CRM's name, 2: a time, 3: number of entries. */
@@ -164,11 +169,51 @@ final class Status {
 			/* translators: 1: number of entries, 2: a time. */
 			return self::line( 'amber', sprintf( __( '%1$d entries will be tried again; the next at %2$s.', 'performant-forms-to-crm' ), $retry, self::local_time( (string) Entries::earliest_retry() ) ) );
 		}
+		$attention = self::attention_count();
+		if ( $attention > 0 ) {
+			/* translators: %d: number of forms. */
+			$line         = self::line( 'amber', sprintf( _n( '%d form needs attention.', '%d forms need attention.', $attention, 'performant-forms-to-crm' ), $attention ) );
+			$line['link'] = array(
+				'url'   => self::screen_url( 'forms' ),
+				'label' => __( 'Forms', 'performant-forms-to-crm' ),
+			);
+			return $line;
+		}
 		if ( ! self::any_mapping_on() ) {
 			/* translators: %s: the CRM's name. */
 			return self::line( 'amber', sprintf( __( 'Connected to %s. Map a form to start sending.', 'performant-forms-to-crm' ), $crm ) );
 		}
 		return self::green( $crm );
+	}
+
+	/**
+	 * The red line for entries deleted before they were delivered, with Dismiss.
+	 *
+	 * @param int $dropped How many.
+	 * @return array<string, mixed>
+	 */
+	private static function dropped( int $dropped ): array {
+		/* translators: 1: number of entries, 2: number of days. */
+		$text           = sprintf( _n( '%1$d undelivered entry was deleted, at the 10,000-entry limit or after %2$d days.', '%1$d undelivered entries were deleted, at the 10,000-entry limit or after %2$d days.', $dropped, 'performant-forms-to-crm' ), $dropped, CleanupJob::retention_days() );
+		$line           = self::line( 'red', $text );
+		$line['action'] = array(
+			'label'  => __( 'Dismiss', 'performant-forms-to-crm' ),
+			'route'  => '/settings',
+			'method' => 'POST',
+			'body'   => array( 'dismiss_dropped' => true ),
+		);
+		return $line;
+	}
+
+	/**
+	 * How many mappings, On or Off, have something that needs attention.
+	 */
+	private static function attention_count(): int {
+		$count = 0;
+		foreach ( Mappings::all() as $mapping ) {
+			$count += array() === Mappings::attention( $mapping ) ? 0 : 1;
+		}
+		return $count;
 	}
 
 	/**

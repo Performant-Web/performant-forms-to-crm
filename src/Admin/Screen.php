@@ -10,6 +10,8 @@ namespace Performant\FormsToCrm\Admin;
 use Performant\FormsToCrm\Connection;
 use Performant\FormsToCrm\Crm\Fields;
 use Performant\FormsToCrm\Entries;
+use Performant\FormsToCrm\Jobs\CleanupJob;
+use Performant\FormsToCrm\Lifecycle;
 use Performant\FormsToCrm\Mappings;
 use Performant\FormsToCrm\Status;
 
@@ -90,7 +92,23 @@ final class Screen {
 				null === $connection ? self::hubspot_choice( false ) : self::connected( $connection );
 			}
 		}
+		self::foot();
 		echo '</div>';
+	}
+
+	/**
+	 * The foot, on every tab: keep settings on delete, and how long entries are kept (F7, F6).
+	 */
+	private static function foot(): void {
+		$days = CleanupJob::retention_days();
+		echo '<form class="perfcrm-foot" id="perfcrm-foot" data-perfcrm-settings>';
+		printf( '<p><label><input type="checkbox" name="keep_data" value="1"%s> %s</label></p>', checked( (bool) get_option( Lifecycle::KEEP_OPTION, false ), true, false ), esc_html__( 'Keep settings when the plugin is deleted', 'performant-forms-to-crm' ) );
+		printf( '<p><label for="perfcrm-retention">%s</label> <select id="perfcrm-retention" name="retention_days">', esc_html__( 'Keep entries for', 'performant-forms-to-crm' ) );
+		foreach ( CleanupJob::CHOICES as $choice ) {
+			/* translators: %d: number of days. */
+			printf( '<option value="%1$d"%2$s>%3$s</option>', (int) $choice, selected( $days, $choice, false ), esc_html( sprintf( _n( '%d day', '%d days', $choice, 'performant-forms-to-crm' ), $choice ) ) );
+		}
+		printf( '</select></p><p><button type="submit" class="button">%s</button></p></form>', esc_html__( 'Save', 'performant-forms-to-crm' ) );
 	}
 
 	/**
