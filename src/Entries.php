@@ -123,6 +123,34 @@ final class Entries {
 	}
 
 	/**
+	 * Rows created before a time, oldest first (the retention run).
+	 *
+	 * @param string $cutoff UTC time; rows with `created` before it.
+	 * @param int    $limit  Most rows to return.
+	 * @return array<int, array{id: int, status: string}>|null Null when the read failed.
+	 */
+	public static function expired( string $cutoff, int $limit = 500 ): ?array {
+		global $wpdb;
+		$table = self::table();
+		$rows  = self::quietly(
+			fn() => $wpdb->get_results(
+				$wpdb->prepare( "SELECT id, status FROM {$table} WHERE created < %s ORDER BY created ASC, id ASC LIMIT %d", $cutoff, max( 0, $limit ) ),
+				ARRAY_A
+			)
+		);
+		if ( ! is_array( $rows ) || '' !== (string) $wpdb->last_error ) {
+			return null;
+		}
+		return array_map(
+			static fn( array $row ): array => array(
+				'id'     => (int) $row['id'],
+				'status' => (string) $row['status'],
+			),
+			$rows
+		);
+	}
+
+	/**
 	 * Delete every row.
 	 *
 	 * @return int Rows deleted.

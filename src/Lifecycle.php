@@ -8,6 +8,7 @@
 namespace Performant\FormsToCrm;
 
 use Performant\FormsToCrm\Core\Jobs;
+use Performant\FormsToCrm\Jobs\CleanupJob;
 use WP_Error;
 use WP_Site;
 
@@ -69,6 +70,7 @@ final class Lifecycle {
 			// Autoloaded: read on every request to know whether to migrate (CORE C12).
 			update_option( self::VERSION_OPTION, (string) $version, true );
 		}
+		CleanupJob::ensure_scheduled();
 		return true;
 	}
 
