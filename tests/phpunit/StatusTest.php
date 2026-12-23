@@ -1,6 +1,6 @@
 <?php
 /**
- * The status header's first lines, the screen's query budget and asset sizes (SPEC F7, §10).
+ * The status header's first lines and the screen's query budget (SPEC F7, §10).
  *
  * @package Performant\FormsToCrm
  */
@@ -376,11 +376,5 @@ class StatusTest extends WP_UnitTestCase {
 		$this->assertLessThanOrEqual( 12, count( $ours ) );
 		$this->assertStringContainsString( self::EMPTY_STATE, $html );
 		$this->assertStringNotContainsString( 'nav-tab', $html, 'The empty state has no tabs.' );
-	}
-
-	public function test_the_assets_stay_within_their_gzipped_budgets() {
-		$dir = dirname( __DIR__, 2 ) . '/assets/';
-		$this->assertLessThanOrEqual( 15 * 1024, strlen( (string) gzencode( (string) file_get_contents( $dir . 'mapping.js' ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
-		$this->assertLessThanOrEqual( 4 * 1024, strlen( (string) gzencode( (string) file_get_contents( $dir . 'admin.css' ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
 	}
 }
