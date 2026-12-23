@@ -169,7 +169,7 @@ class EntriesTableTest extends WP_UnitTestCase {
 		ob_end_clean();
 		$ours = array_filter(
 			$wpdb->queries,
-			static fn( $query ) => 1 === preg_match( '/Performant\\\\FormsToCrm\\\\(?!Tests\\\\)/', (string) $query[2] )
+			static fn( $query ) => 1 === preg_match( '/Performant\\\\FormsToCrm\\\\(?!Tests\\\\)/', (string) $query[2] ) && false === strpos( (string) $query[2], 'ActionScheduler' ) // Action Scheduler (Fluent Forms bundles it) is not ours to budget.
 		);
 		$this->assertLessThanOrEqual( 12, count( $ours ) );
 	}
