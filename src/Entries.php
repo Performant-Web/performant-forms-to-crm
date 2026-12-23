@@ -237,6 +237,58 @@ final class Entries {
 	}
 
 	/**
+	 * Full rows for an email address, oldest first, a page at a time (the privacy exporter).
+	 * `email = %s` uses the `(email)` index; the table's collation decides case.
+	 *
+	 * @param string $email    The email address.
+	 * @param int    $page     Page, from 1.
+	 * @param int    $per_page Rows a page.
+	 * @return array<int, array<string, string|null>>|null Null when the read failed.
+	 */
+	public static function by_email( string $email, int $page, int $per_page = 100 ): ?array {
+		global $wpdb;
+		$table    = self::table();
+		$per_page = max( 1, $per_page );
+		$offset   = max( 0, $page - 1 ) * $per_page;
+		$rows     = self::quietly(
+			fn() => $wpdb->get_results(
+				$wpdb->prepare( "SELECT * FROM {$table} WHERE email = %s ORDER BY created ASC, id ASC LIMIT %d OFFSET %d", $email, $per_page, $offset ),
+				ARRAY_A
+			)
+		);
+		return is_array( $rows ) && '' === (string) $wpdb->last_error ? $rows : null;
+	}
+
+	/**
+	 * Delete up to `$limit` rows for an email address, lowest id first (the privacy eraser).
+	 *
+	 * @param string $email The email address.
+	 * @param int    $limit Most rows to delete.
+	 * @return array<int, array{status: string, crm: string}>|null The deleted rows; null when the read failed.
+	 */
+	public static function delete_by_email( string $email, int $limit = 100 ): ?array {
+		global $wpdb;
+		$table = self::table();
+		$rows  = self::quietly(
+			fn() => $wpdb->get_results(
+				$wpdb->prepare( "SELECT id, status, crm FROM {$table} WHERE email = %s ORDER BY id ASC LIMIT %d", $email, max( 1, $limit ) ),
+				ARRAY_A
+			)
+		);
+		if ( ! is_array( $rows ) || '' !== (string) $wpdb->last_error ) {
+			return null;
+		}
+		self::delete( array_column( $rows, 'id' ) );
+		return array_map(
+			static fn( array $row ): array => array(
+				'status' => (string) $row['status'],
+				'crm'    => (string) $row['crm'],
+			),
+			$rows
+		);
+	}
+
+	/**
 	 * Delete every row.
 	 *
 	 * @return int Rows deleted.

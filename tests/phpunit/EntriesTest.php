@@ -198,4 +198,53 @@ class EntriesTest extends WP_UnitTestCase {
 		ksort( $counts );
 		return $counts;
 	}
+
+	public function test_by_email_orders_by_created_then_id_and_pages() {
+		$later  = Entries::insert( $this->mail( 'ada@example.com', 'sent', '2026-01-02 00:00:00' ) );
+		$first  = Entries::insert( $this->mail( 'ada@example.com', 'sent', '2026-01-01 00:00:00' ) );
+		$second = Entries::insert( $this->mail( 'ada@example.com', 'sent', '2026-01-01 00:00:00' ) );
+		Entries::insert( $this->mail( 'bob@example.com', 'sent' ) );
+
+		$ids = array_map( 'intval', array_column( Entries::by_email( 'ada@example.com', 1 ), 'id' ) );
+		$this->assertSame( array( $first, $second, $later ), $ids );
+		$this->assertSame( array( $later ), array_map( 'intval', array_column( Entries::by_email( 'ada@example.com', 2, 2 ), 'id' ) ) );
+
+		for ( $i = 0; $i < 100; $i++ ) {
+			Entries::insert( $this->mail( 'ada@example.com', 'sent' ) );
+		}
+		$this->assertCount( 100, Entries::by_email( 'ada@example.com', 1 ) );
+		$this->assertCount( 3, Entries::by_email( 'ada@example.com', 2 ) );
+	}
+
+	public function test_delete_by_email_deletes_at_most_100_and_returns_status_and_crm() {
+		for ( $i = 0; $i < 101; $i++ ) {
+			Entries::insert( $this->mail( 'ada@example.com', 0 === $i ? 'failed' : 'sent' ) );
+		}
+		$bob = Entries::insert( $this->mail( 'bob@example.com', 'sent' ) );
+
+		$deleted = Entries::delete_by_email( 'ada@example.com' );
+		$this->assertCount( 100, $deleted );
+		$this->assertSame( array( 'failed', 'hubspot' ), array( $deleted[0]['status'], $deleted[0]['crm'] ) );
+		$this->assertSame( array( 'sent', 'hubspot' ), array( $deleted[1]['status'], $deleted[1]['crm'] ) );
+		$this->assertCount( 1, Entries::delete_by_email( 'ada@example.com' ) );
+		$this->assertSame( array(), Entries::delete_by_email( 'ada@example.com' ) );
+		$this->assertNotNull( Entries::get( $bob ) );
+	}
+
+	/**
+	 * A row for an email address.
+	 *
+	 * @param string $email   Email address.
+	 * @param string $status  Status.
+	 * @param string $created Created time; now when empty.
+	 * @return array<string, scalar|null>
+	 */
+	private function mail( string $email, string $status, string $created = '' ): array {
+		$row          = $this->row( $status );
+		$row['email'] = $email;
+		if ( '' !== $created ) {
+			$row['created'] = $created;
+		}
+		return $row;
+	}
 }

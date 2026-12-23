@@ -26,6 +26,10 @@ The Connection tab links to HubSpot's guide to private apps (https://developers.
 
 HubSpot's [terms of service](https://legal.hubspot.com/terms-of-service) and [privacy policy](https://legal.hubspot.com/privacy-policy).
 
+= Privacy Policy Guide =
+
+The text the plugin suggests for your privacy policy (Settings → Privacy) links to the connected CRM's privacy policy, or, before you connect, to both [HubSpot's](https://legal.hubspot.com/privacy-policy) and [Pipedrive's privacy policy](https://www.pipedrive.com/en/privacy). These are links only: the plugin sends nothing there.
+
 == Changelog ==
 
 = 0.1.0 =
@@ -37,4 +41,5 @@ HubSpot's [terms of service](https://legal.hubspot.com/terms-of-service) and [pr
 * Tools → Forms to CRM: the status header (red, amber, green or grey: table missing, connection broken, entries that failed, a pause, a scheduler that has not run, retries, no form mapped yet, or what was sent), and the Connection tab to connect HubSpot, refresh its fields or disconnect. `GET performant-crm/v1/status` returns the header and the counts. The screen's script and stylesheet load on that screen only.
 * Entries tab: every entry in a list, 50 a page, newest first, with its state, tries and the CRM's message; filter by state or form, search by exact email address; Resend and Delete for one row or several, and "Resend all failed" and "Delete all failed". No submitted values are shown.
 * Resend and Delete entries: `POST performant-crm/v1/entries/resend` puts up to 50 failed, retrying or waiting entries (or every failed one) back in the queue to be sent now, with the current mapping; `POST performant-crm/v1/entries/delete` deletes up to 50 entries, or every failed one, at once and for good.
+* WordPress's privacy tools (Tools → Export Personal Data and Erase Personal Data) export and erase a person's entries by email address, 100 at a time; erasing says when entries were sent to the CRM, whose copy must be removed in the CRM. The Privacy Policy Guide gets text naming the connected CRM, what is sent to it and how long entries are kept.
 * The Forms tab lists every Contact Form 7 form as "Not mapped", "On" or "Off" (with "Needs attention" when a mapped field is gone), and the mapping editor maps the email field, up to 30 "CRM field ← form field" rows (custom and phone fields included; file, password and payment fields are never offered), one consent checkbox and what to do with an existing contact. Mappings can be deleted; while not connected, kept mappings are listed with Delete only.
