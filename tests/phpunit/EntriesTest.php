@@ -177,6 +177,17 @@ class EntriesTest extends WP_UnitTestCase {
 		);
 	}
 
+	public function test_expired_returns_old_rows_oldest_first_up_to_the_limit() {
+		$ids = array();
+		foreach ( array( '2026-01-03 00:00:00', '2026-01-01 00:00:00', '2026-01-01 00:00:00', '2026-02-01 00:00:00' ) as $created ) {
+			$ids[] = Entries::insert( array( 'created' => $created ) + $this->row( 'sent' ) );
+		}
+		$rows = Entries::expired( '2026-01-10 00:00:00', 2 );
+		$this->assertSame( array( $ids[1], $ids[2] ), array_column( $rows, 'id' ) );
+		$this->assertSame( 'sent', $rows[0]['status'] );
+		$this->assertSame( array( $ids[1], $ids[2], $ids[0] ), array_column( Entries::expired( '2026-01-10 00:00:00' ), 'id' ) );
+	}
+
 	/**
 	 * Counts sorted by status.
 	 *

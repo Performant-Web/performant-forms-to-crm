@@ -7,6 +7,9 @@
 
 namespace Performant\FormsToCrm;
 
+use Performant\FormsToCrm\Core\Jobs;
+use Performant\FormsToCrm\Jobs\CleanupJob;
+
 /**
  * Wires the components together on plugins_loaded. Components are added as they're built (SPEC §9, ROADMAP).
  */
@@ -29,6 +32,13 @@ final class Plugin {
 		self::$booted = true;
 
 		Lifecycle::register();
+		Jobs::register(
+			CleanupJob::NAME,
+			array(
+				'callback'   => array( CleanupJob::class, 'batch' ),
+				'time_limit' => 20,
+			)
+		);
 
 		/**
 		 * Fires once the plugin has booted.

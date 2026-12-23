@@ -419,7 +419,7 @@ WP-CLI (a person at the shell counts as the owner):
 | The CRM's contact fields: key, label, built in or custom; and when they were fetched | option `perfcrm_fields` (autoload off) | absent | yes, always |
 | Mappings (50 at most, 30 pairs each; each names the CRM it was made for) | option `perfcrm_mappings` (autoload off) | empty | yes unless "Keep settings" |
 | Settings: `retention_days` (7, 30, 90), `alert_on`, `alert_email` | option `perfcrm_settings` (autoload off) | 30, off, empty | yes unless "Keep settings" |
-| Run state: `paused_until`, `consecutive_429`, `last_code`, `last_success`, `last_alert`, `dropped`, `last_run` | option `perfcrm_state` (autoload off) | empty | yes |
+| Run state: `paused_until`, `consecutive_429`, `last_code`, `last_success`, `last_alert`, `dropped`, `last_run`, `cleanup_run` (the clean-up run's cutoff, deleted and undelivered counts, while a run spans batches) | option `perfcrm_state` (autoload off) | empty | yes |
 | Schema version | option `perfcrm_db_version` (autoload on; CORE C12) | set on activation | yes |
 | Entries | table `{prefix}perfcrm_entries`; cap 10,000 rows (F3 step 7; filter `perfcrm_max_entries`); rows older than the retention setting deleted daily | empty | yes, always, even with "Keep settings" |
 | Job progress and locks | CORE C5 | none | yes |
