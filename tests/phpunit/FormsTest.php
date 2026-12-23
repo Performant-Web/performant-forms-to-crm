@@ -134,8 +134,9 @@ class FormsTest extends WP_UnitTestCase {
 		$this->assertSame( array( 'Alpha', 'Zeta' ), array_values( array_intersect( $titles, array( 'Alpha', 'Zeta' ) ) ) );
 	}
 
-	public function test_registry_holds_only_cf7(): void {
-		$this->assertSame( array( 'cf7' ), array_keys( Forms::all() ) );
+	public function test_registry_holds_only_the_active_plugins(): void {
+		$expected = defined( 'FLUENTFORM_VERSION' ) ? array( 'cf7', 'fluentforms' ) : array( 'cf7' );
+		$this->assertSame( $expected, array_keys( Forms::all() ) );
 		$this->assertNull( Forms::get( 'wpforms' ) );
 	}
 

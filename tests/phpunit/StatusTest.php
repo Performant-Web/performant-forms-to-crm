@@ -371,7 +371,7 @@ class StatusTest extends WP_UnitTestCase {
 		$html = (string) ob_get_clean();
 		$ours = array_filter(
 			$wpdb->queries,
-			static fn( $query ) => 1 === preg_match( '/Performant\\\\FormsToCrm\\\\(?!Tests\\\\)/', (string) $query[2] )
+			static fn( $query ) => 1 === preg_match( '/Performant\\\\FormsToCrm\\\\(?!Tests\\\\)/', (string) $query[2] ) && false === strpos( (string) $query[2], 'ActionScheduler' ) // Action Scheduler (Fluent Forms bundles it) is not ours to budget.
 		);
 		$this->assertLessThanOrEqual( 12, count( $ours ) );
 		$this->assertStringContainsString( self::EMPTY_STATE, $html );

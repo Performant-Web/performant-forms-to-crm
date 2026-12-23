@@ -73,11 +73,21 @@ class LifecycleTest extends WP_UnitTestCase {
 		$table  = Entries::table();
 		$before = $wpdb->get_row( "SHOW CREATE TABLE {$table}", ARRAY_N );
 		$this->assertIsArray( $before );
-		$queries = $wpdb->num_queries;
+		// Action Scheduler (Fluent Forms bundles it) reads its own store to see whether our job is scheduled: not counted.
+		$queries = 0;
+		$count   = static function ( $sql ) use ( &$queries ) {
+			$caller = wp_debug_backtrace_summary(); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_wp_debug_backtrace_summary -- The test reads who asked.
+			if ( false === strpos( $caller, 'as_next_scheduled_action' ) ) {
+				++$queries;
+			}
+			return $sql;
+		};
+		add_filter( 'query', $count );
 
 		$this->assertTrue( Lifecycle::ensure_installed() );
 
-		$this->assertSame( $queries, $wpdb->num_queries, 'An installed site makes no query.' );
+		remove_filter( 'query', $count );
+		$this->assertSame( 0, $queries, 'An installed site makes no query.' );
 		$this->assertSame( $before, $wpdb->get_row( "SHOW CREATE TABLE {$table}", ARRAY_N ) );
 		$this->assertSame( '1', get_option( 'perfcrm_db_version' ) );
 	}

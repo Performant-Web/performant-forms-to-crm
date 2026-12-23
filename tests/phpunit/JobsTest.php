@@ -139,6 +139,14 @@ class JobsTest extends WP_UnitTestCase {
 	 */
 	private function count_events(): int {
 		$count = 0;
+		if ( function_exists( 'as_get_scheduled_actions' ) ) {
+			// Action Scheduler, when something (Fluent Forms bundles it) loads it, takes the job instead of WP-Cron.
+			$args = array(
+				'hook'   => 'perfcrm_job_t',
+				'status' => 'pending',
+			);
+			return count( as_get_scheduled_actions( $args, 'ids' ) );
+		}
 		foreach ( (array) _get_cron_array() as $hooks ) {
 			$count += isset( $hooks['perfcrm_job_t'] ) ? count( $hooks['perfcrm_job_t'] ) : 0;
 		}
