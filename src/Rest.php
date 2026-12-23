@@ -85,6 +85,17 @@ final class Rest {
 				'permission_callback' => array( self::class, 'allowed' ),
 			)
 		);
+		foreach ( array( 'resend', 'delete' ) as $action ) {
+			register_rest_route(
+				self::NAMESPACE,
+				'/entries/' . $action,
+				array(
+					'methods'             => WP_REST_Server::CREATABLE,
+					'callback'            => array( self::class, $action . '_entries' ),
+					'permission_callback' => array( self::class, 'allowed' ),
+				)
+			);
+		}
 		register_rest_route(
 			self::NAMESPACE,
 			'/mappings',
@@ -186,6 +197,73 @@ final class Rest {
 			),
 			200
 		);
+	}
+
+	/**
+	 * `POST /entries/resend` (F5): `ids` (1 to 50), or `failed: true` for every failed row.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function resend_entries( WP_REST_Request $request ) {
+		if ( null === Connection::get() ) {
+			return new WP_Error( 'perfcrm_not_connected', __( 'No CRM is connected.', 'performant-forms-to-crm' ), array( 'status' => 409 ) );
+		}
+		$ids = self::ids( $request );
+		if ( is_wp_error( $ids ) ) {
+			return $ids;
+		}
+		$result = null === $ids ? Entries::resend_failed() : Entries::resend( $ids );
+		if ( null !== $ids && array() === $result['resent'] ) {
+			return new WP_Error( 'perfcrm_nothing_to_resend', __( 'None of these entries can be sent again: they were sent or skipped, or no longer exist.', 'performant-forms-to-crm' ), array( 'status' => 400 ) );
+		}
+		$count = count( $result['resent'] );
+		/* translators: %d: number of entries. */
+		$result['message'] = sprintf( _n( '%d entry will be sent again.', '%d entries will be sent again.', $count, 'performant-forms-to-crm' ), $count );
+		return new WP_REST_Response( $result, 200 );
+	}
+
+	/**
+	 * `POST /entries/delete` (F5): `ids` (1 to 50), or `failed: true` for every failed row. Allowed while not connected.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function delete_entries( WP_REST_Request $request ) {
+		$ids = self::ids( $request );
+		if ( is_wp_error( $ids ) ) {
+			return $ids;
+		}
+		$deleted = null === $ids ? Entries::delete_failed() : Entries::delete( $ids );
+		return new WP_REST_Response(
+			array(
+				'deleted' => $deleted,
+				/* translators: %d: number of entries. */
+				'message' => sprintf( _n( '%d entry deleted.', '%d entries deleted.', $deleted, 'performant-forms-to-crm' ), $deleted ),
+			),
+			200
+		);
+	}
+
+	/**
+	 * The entry ids of a request: null for `failed: true`, else 1 to 50 positive integers.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return int[]|null|WP_Error
+	 */
+	private static function ids( WP_REST_Request $request ) {
+		if ( true === $request->get_param( 'failed' ) ) {
+			return null;
+		}
+		$ids  = $request->get_param( 'ids' );
+		$good = is_array( $ids ) && array() !== $ids && count( $ids ) <= 50;
+		foreach ( $good ? $ids : array() as $id ) {
+			$good = $good && ( is_int( $id ) || ( is_string( $id ) && ctype_digit( $id ) ) ) && (int) $id > 0;
+		}
+		if ( ! $good ) {
+			return new WP_Error( 'perfcrm_bad_ids', __( 'Choose between 1 and 50 entries.', 'performant-forms-to-crm' ), array( 'status' => 400 ) );
+		}
+		return array_map( 'intval', $ids );
 	}
 
 	/**

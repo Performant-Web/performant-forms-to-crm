@@ -7,6 +7,8 @@
 
 namespace Performant\FormsToCrm;
 
+use Performant\FormsToCrm\Core\Clock;
+use Performant\FormsToCrm\Core\Jobs;
 use RuntimeException;
 
 // phpcs:disable WordPress.DB.DirectDatabaseQuery -- The plugin's own table; rows change on every write, so nothing is cached.
@@ -19,6 +21,7 @@ final class Entries {
 
 	const MAX_ENTRIES = 10000;
 	const UNDELIVERED = array( 'queued', 'retry', 'failed' );
+	const BATCH       = 500;
 
 	/**
 	 * The table's name for the current site.
@@ -120,6 +123,89 @@ final class Entries {
 		$table        = self::table();
 		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 		return (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE id IN ({$placeholders})", $ids ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The placeholders are built above.
+	}
+
+	/**
+	 * Delete every `failed` row, 500 at a time (F5 "Delete all failed").
+	 *
+	 * @return int Rows deleted.
+	 */
+	public static function delete_failed(): int {
+		global $wpdb;
+		$table   = self::table();
+		$deleted = 0;
+		do {
+			$batch    = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE status = 'failed' LIMIT %d", self::BATCH ) );
+			$deleted += $batch;
+		} while ( self::BATCH === $batch );
+		return $deleted;
+	}
+
+	/**
+	 * Resend rows (F5): those `failed`, `retry` or `queued` wait to be sent now; the others are refused.
+	 *
+	 * @param int[] $ids Row ids.
+	 * @return array{resent: int[], refused: int[]}
+	 */
+	public static function resend( array $ids ): array {
+		global $wpdb;
+		$ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ), static fn( int $id ): bool => $id > 0 ) ) );
+		if ( array() === $ids ) {
+			return array(
+				'resent'  => array(),
+				'refused' => array(),
+			);
+		}
+		$table        = self::table();
+		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+		$resendable   = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$table} WHERE id IN ({$placeholders}) AND status IN ('queued','retry','failed')", $ids ) ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The placeholders are built above.
+		$resent       = array_values( array_intersect( $ids, $resendable ) );
+		self::requeue( $resent );
+		return array(
+			'resent'  => $resent,
+			'refused' => array_values( array_diff( $ids, $resent ) ),
+		);
+	}
+
+	/**
+	 * Resend every `failed` row (F5 "Resend all failed").
+	 *
+	 * @return array{resent: int[], refused: int[]}
+	 */
+	public static function resend_failed(): array {
+		global $wpdb;
+		$table = self::table();
+		$ids   = array_map( 'intval', (array) $wpdb->get_col( "SELECT id FROM {$table} WHERE status = 'failed' ORDER BY id" ) );
+		self::requeue( $ids );
+		return array(
+			'resent'  => $ids,
+			'refused' => array(),
+		);
+	}
+
+	/**
+	 * Make rows wait to be sent now, with a fresh count of tries and no old error, then wake the send job.
+	 * Only rows still `failed`, `retry` or `queued` change.
+	 *
+	 * @param int[] $ids Row ids.
+	 */
+	private static function requeue( array $ids ): void {
+		global $wpdb;
+		if ( array() === $ids ) {
+			return;
+		}
+		$table = self::table();
+		foreach ( array_chunk( $ids, self::BATCH ) as $chunk ) {
+			$placeholders = implode( ',', array_fill( 0, count( $chunk ), '%d' ) );
+			$wpdb->query(
+				$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The placeholders are built above.
+					"UPDATE {$table} SET status = 'queued', reason = NULL, attempts = 0, next_try = %s, last_code = NULL, last_error = NULL
+					WHERE id IN ({$placeholders}) AND status IN ('queued','retry','failed')",
+					array_merge( array( Clock::mysql() ), $chunk )
+				)
+			);
+		}
+		Jobs::wake( 'send' );
 	}
 
 	/**
