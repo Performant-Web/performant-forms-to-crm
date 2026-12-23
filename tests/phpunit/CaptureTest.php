@@ -505,4 +505,34 @@ class CaptureTest extends WP_UnitTestCase {
 		$this->assertCount( 3, $this->rows() );
 		$this->assertSame( 1, get_option( 'perfcrm_state' )['dropped'] );
 	}
+
+	public function test_two_submissions_at_cap_minus_one_end_at_the_cap_and_drop_the_oldest_finished_row(): void {
+		$this->map( $this->form );
+		add_filter( 'perfcrm_max_entries', static fn() => 10 );
+		$ids = array();
+		for ( $i = 0; $i < 9; $i++ ) {
+			$ids[] = Entries::insert(
+				array(
+					'source'  => 'cf7',
+					'form_id' => $this->form,
+					'crm'     => 'hubspot',
+					'created' => Clock::mysql(),
+					'status'  => $i < 2 ? 'sent' : 'queued',
+				)
+			);
+		}
+		$this->submit_ada();
+		$this->assertCount( 10, $this->rows() );
+		$this->submit_ada(
+			array(
+				'your-name'  => 'Grace Hopper',
+				'your-email' => 'grace@example.com',
+			)
+		);
+		$rows = $this->rows();
+		$this->assertCount( 10, $rows, 'The cap holds after the second submission.' );
+		$this->assertNull( Entries::get( $ids[0] ), 'The oldest finished row goes first.' );
+		$this->assertSame( 'sent', Entries::get( $ids[1] )['status'] );
+		$this->assertArrayNotHasKey( 'dropped', (array) get_option( 'perfcrm_state', array() ), 'No undelivered row was dropped.' );
+	}
 }
