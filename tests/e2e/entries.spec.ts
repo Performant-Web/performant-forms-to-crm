@@ -47,11 +47,14 @@ test.describe( 'Entries tab (F5)', () => {
 
 		await page.goto( SCREEN + '&tab=entries&status=failed' );
 		const first = page.locator( '.perfcrm-entries tbody tr' ).first();
+		const email = await first.locator( '.column-email' ).innerText();
 		await first.hover();
 		await first.getByRole( 'link', { name: 'Resend' } ).click();
 		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( '1 entry will be sent again.' );
 		await page.goto( SCREEN + '&tab=entries&status=queued' );
-		await expect( page.locator( '.perfcrm-entries tbody tr', { hasText: 'Waiting' } ).first() ).toBeVisible();
+		const resent = page.locator( '.perfcrm-entries tbody tr', { has: page.locator( '.column-email', { hasText: email } ) } );
+		await expect( resent ).toContainText( 'Waiting' );
+		await expect( resent.locator( '.column-attempts' ) ).toHaveText( '0' );
 		await expect( page.locator( '.perfcrm-entries tbody tr' ) ).toHaveCount( 3 );
 
 		await page.goto( SCREEN + '&tab=entries' );

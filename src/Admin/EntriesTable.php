@@ -302,7 +302,7 @@ final class EntriesTable extends \WP_List_Table {
 		$integration = Forms::get( $source );
 		if ( null === $integration ) {
 			/* translators: %s: a form plugin's short name. */
-			$this->names[ $key ] = sprintf( __( '%s (inactive)', 'performant-forms-to-crm' ), $source );
+			$this->names[ $key ] = sprintf( __( '%s (inactive)', 'performant-forms-to-crm' ), Forms::label( $source ) );
 			return $this->names[ $key ];
 		}
 		$title = FormsTab::title( $integration, $form_id );

@@ -49,6 +49,22 @@ final class Forms {
 	}
 
 	/**
+	 * A source's readable plugin name, whether or not its plugin is active.
+	 *
+	 * Constructing a known integration calls nothing of the form plugin, so an inactive plugin
+	 * still gets its name; an unknown source is shown as it is.
+	 *
+	 * @param string $source The source name, such as cf7.
+	 */
+	public static function label( string $source ): string {
+		if ( ! isset( self::KNOWN[ $source ] ) ) {
+			return $source;
+		}
+		$class = self::KNOWN[ $source ][0];
+		return ( new $class() )->label();
+	}
+
+	/**
 	 * Listens on every active and supported integration.
 	 *
 	 * @param callable $handler Receives ( string $source, int $form_id, callable $reader ).
