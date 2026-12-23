@@ -315,38 +315,33 @@ final class Rest {
 	}
 
 	/**
-	 * `POST /settings` (F6, F7): any of `retention_days` (7, 30, 90), `keep_data` (boolean), `dismiss_dropped` (true).
+	 * `POST /settings` (F6, F7): any of `retention_days` (7, 30, 90), `keep_data` (boolean), `dismiss_dropped` (true),
+	 * `alert_on` (boolean), `alert_email` (an address, or empty for the site's admin address).
 	 * Absent keys are left as they are; nothing is saved unless every key given is valid.
 	 *
 	 * @param WP_REST_Request $request The request.
 	 * @return WP_REST_Response|WP_Error
 	 */
 	public static function save_settings( WP_REST_Request $request ) {
-		$body = (array) $request->get_json_params() + (array) $request->get_body_params();
-		$bad  = static fn( string $field ): WP_Error => new WP_Error(
-			'perfcrm_invalid_setting',
-			__( 'That setting is not valid.', 'performant-forms-to-crm' ),
-			array(
-				'status' => 400,
-				'field'  => $field,
-			)
-		);
-		if ( array_key_exists( 'retention_days', $body ) && ( ! is_int( $body['retention_days'] ) || ! in_array( $body['retention_days'], CleanupJob::CHOICES, true ) ) ) {
-			return $bad( 'retention_days' );
+		$body  = (array) $request->get_json_params() + (array) $request->get_body_params();
+		$field = self::invalid_setting( $body );
+		if ( null !== $field ) {
+			return new WP_Error(
+				'perfcrm_invalid_setting',
+				__( 'That setting is not valid.', 'performant-forms-to-crm' ),
+				array(
+					'status' => 400,
+					'field'  => $field,
+				)
+			);
 		}
-		if ( array_key_exists( 'keep_data', $body ) && ! is_bool( $body['keep_data'] ) ) {
-			return $bad( 'keep_data' );
+		$settings = array_intersect_key( $body, array_flip( array( 'retention_days', 'alert_on' ) ) );
+		if ( array_key_exists( 'alert_email', $body ) ) {
+			$email                   = trim( (string) $body['alert_email'] );
+			$settings['alert_email'] = '' === $email ? '' : sanitize_email( $email );
 		}
-		if ( array_key_exists( 'dismiss_dropped', $body ) && true !== $body['dismiss_dropped'] ) {
-			return $bad( 'dismiss_dropped' );
-		}
-		if ( ! array_intersect_key( $body, array_flip( array( 'retention_days', 'keep_data', 'dismiss_dropped' ) ) ) ) {
-			return $bad( '' );
-		}
-		if ( isset( $body['retention_days'] ) ) {
-			$settings                   = (array) get_option( 'perfcrm_settings', array() );
-			$settings['retention_days'] = $body['retention_days'];
-			update_option( 'perfcrm_settings', $settings, false );
+		if ( array() !== $settings ) {
+			update_option( Alert::SETTINGS, array_replace( (array) get_option( Alert::SETTINGS, array() ), $settings ), false );
 		}
 		if ( isset( $body['keep_data'] ) ) {
 			update_option( Lifecycle::KEEP_OPTION, $body['keep_data'] ? '1' : '', false );
@@ -362,9 +357,32 @@ final class Rest {
 				'settings' => array(
 					'retention_days' => CleanupJob::retention_days(),
 					'keep_data'      => (bool) get_option( Lifecycle::KEEP_OPTION, false ),
+					'alert_on'       => Alert::is_on(),
+					'alert_email'    => Alert::email(),
 				),
 			),
 			200
 		);
+	}
+
+	/**
+	 * The first key of a `POST /settings` body that is not valid, `''` when it has none we know, or null.
+	 *
+	 * @param array<string, mixed> $body The body.
+	 */
+	private static function invalid_setting( array $body ): ?string {
+		$checks = array(
+			'retention_days'  => static fn( $value ): bool => is_int( $value ) && in_array( $value, CleanupJob::CHOICES, true ),
+			'keep_data'       => 'is_bool',
+			'dismiss_dropped' => static fn( $value ): bool => true === $value,
+			'alert_on'        => 'is_bool',
+			'alert_email'     => static fn( $value ): bool => is_string( $value ) && ( '' === trim( $value ) || false !== is_email( trim( $value ) ) ),
+		);
+		foreach ( $checks as $key => $valid ) {
+			if ( array_key_exists( $key, $body ) && ! $valid( $body[ $key ] ) ) {
+				return $key;
+			}
+		}
+		return array_intersect_key( $body, $checks ) ? null : '';
 	}
 }

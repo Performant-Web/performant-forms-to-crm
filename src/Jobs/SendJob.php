@@ -7,6 +7,7 @@
 
 namespace Performant\FormsToCrm\Jobs;
 
+use Performant\FormsToCrm\Alert;
 use Performant\FormsToCrm\Connection;
 use Performant\FormsToCrm\Core\Clock;
 use Performant\FormsToCrm\Entries;
@@ -41,7 +42,16 @@ final class SendJob {
 		$state['last_run'] = Clock::mysql();
 		update_option( Connection::STATE_OPTION, $state, false );
 
-		$temporary = Connection::is_connected() && null === self::paused_until() ? self::send_due() : 0;
+		$was_connected = Connection::is_connected();
+		$failed        = 0;
+		$count         = static function () use ( &$failed ): void {
+			++$failed;
+		};
+		add_action( 'perfcrm_entry_failed', $count );
+		$temporary = $was_connected && null === self::paused_until() ? self::send_due() : 0;
+		remove_action( 'perfcrm_entry_failed', $count );
+
+		Alert::after_batch( $failed, $was_connected && 'broken' === ( Connection::get()['state'] ?? '' ) );
 		return self::next_run( $temporary >= self::TEMPORARY_STOP );
 	}
 
