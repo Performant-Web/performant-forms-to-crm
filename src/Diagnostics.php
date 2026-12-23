@@ -82,12 +82,8 @@ final class Diagnostics {
 	 */
 	private static function common(): array {
 		global $wpdb;
-		$home    = wp_parse_url( home_url() );
-		$plugins = array();
-		foreach ( (array) get_option( 'active_plugins', array() ) as $file ) {
-			$data      = function_exists( 'get_plugin_data' ) && file_exists( WP_PLUGIN_DIR . '/' . $file ) ? get_plugin_data( WP_PLUGIN_DIR . '/' . $file, false, false ) : array();
-			$plugins[] = ( $data['Name'] ?? $file ) . ' ' . ( $data['Version'] ?? '' );
-		}
+		$home  = wp_parse_url( home_url() );
+		$theme = wp_get_theme();
 		return array(
 			'WordPress: ' . get_bloginfo( 'version' ),
 			'PHP: ' . PHP_VERSION,
@@ -96,11 +92,30 @@ final class Diagnostics {
 			'Plugin version: ' . PERFCRM_VERSION,
 			'Multisite: ' . ( is_multisite() ? 'yes' : 'no' ),
 			'Home: ' . ( $home['scheme'] ?? '' ) . '://' . ( $home['host'] ?? '' ),
-			'Theme: ' . get_stylesheet(),
-			'Active plugins: ' . implode( ', ', $plugins ),
+			'Theme: ' . $theme->get( 'Name' ) . ' ' . $theme->get( 'Version' ),
+			'Active plugins: ' . self::active_plugins(),
 			'Job runner: ' . ( function_exists( 'as_next_scheduled_action' ) ? 'Action Scheduler' : 'WP-Cron' ),
 			'DISABLE_WP_CRON: ' . ( defined( 'DISABLE_WP_CRON' ) && DISABLE_WP_CRON ? 'yes' : 'no' ),
 		);
+	}
+
+	/**
+	 * Name and version of each active plugin, once each. On multisite the network-active ones are listed too,
+	 * marked `(network)`: a support reader needs both lists.
+	 */
+	private static function active_plugins(): string {
+		$files = array_fill_keys( (array) get_option( 'active_plugins', array() ), '' );
+		if ( is_multisite() ) {
+			foreach ( array_keys( (array) get_site_option( 'active_sitewide_plugins', array() ) ) as $file ) {
+				$files[ $file ] = ' (network)';
+			}
+		}
+		$plugins = array();
+		foreach ( $files as $file => $marker ) {
+			$data      = function_exists( 'get_plugin_data' ) && file_exists( WP_PLUGIN_DIR . '/' . $file ) ? get_plugin_data( WP_PLUGIN_DIR . '/' . $file, false, false ) : array();
+			$plugins[] = trim( ( $data['Name'] ?? $file ) . ' ' . ( $data['Version'] ?? '' ) ) . $marker;
+		}
+		return implode( ', ', $plugins );
 	}
 
 	/**
@@ -123,10 +138,12 @@ final class Diagnostics {
 	 */
 	private static function entries( ?array $counts ): string {
 		global $wpdb;
-		if ( null === $counts ) {
-			$counts = Entries::count_by_status();
-			if ( array() === $counts && '' !== (string) $wpdb->last_error ) {
-				return 'table missing: ' . $wpdb->last_error;
+		$counts = $counts ?? Entries::count_by_status();
+		// No rows reads the same as a missing table, so only then is the table checked (one query, not on every tab).
+		if ( array() === $counts ) {
+			$error = (string) $wpdb->last_error;
+			if ( ! Entries::table_exists() ) {
+				return 'table missing: ' . self::value( $error, 'no such table' );
 			}
 		}
 		$parts = array();

@@ -74,11 +74,11 @@ final class Screen {
 	public static function render(): void {
 		if ( function_exists( 'wp_prime_option_caches' ) ) {
 			// One query for the options this screen reads, instead of one each.
-			wp_prime_option_caches( array( Connection::OPTION, Connection::STATE_OPTION, Connection::MAPPINGS, Lifecycle::KEEP_OPTION, 'perfcrm_settings', Events::OPTION ) );
+			wp_prime_option_caches( array( Connection::OPTION, Connection::STATE_OPTION, Connection::MAPPINGS, Lifecycle::KEEP_OPTION, 'perfcrm_settings', Events::OPTION, 'stylesheet_root' ) );
 		}
-		$header     = Status::header();
-		$connection = Connection::get();
 		$counts     = Entries::count_by_status();
+		$header     = Status::header( $counts );
+		$connection = Connection::get();
 		$empty      = null === $connection && array() === Mappings::all() && 0 === array_sum( $counts );
 
 		echo '<div class="wrap perfcrm">';

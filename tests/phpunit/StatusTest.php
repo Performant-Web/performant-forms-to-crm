@@ -377,4 +377,66 @@ class StatusTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( self::EMPTY_STATE, $html );
 		$this->assertStringNotContainsString( 'nav-tab', $html, 'The empty state has no tabs.' );
 	}
+
+	public function test_the_connected_screen_with_the_block_stays_within_twelve_queries_of_ours() {
+		global $wpdb;
+		if ( ! defined( 'SAVEQUERIES' ) ) {
+			define( 'SAVEQUERIES', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress's own constant.
+		}
+		if ( ! SAVEQUERIES ) {
+			$this->markTestSkipped( 'SAVEQUERIES is defined false.' );
+		}
+		update_option( 'perfcrm_token', 'pat-na1-TESTTOKEN-0000000000', false );
+		update_option(
+			'perfcrm_connection',
+			array(
+				'crm'          => 'hubspot',
+				'state'        => 'connected',
+				'company'      => 'acme',
+				'connected_at' => Clock::mysql(),
+			),
+			false
+		);
+		update_option(
+			'perfcrm_mappings',
+			array(
+				'contact-form-7:1' => array(
+					'source'  => 'contact-form-7',
+					'form_id' => 1,
+					'on'      => true,
+					'pairs'   => array(),
+				),
+			),
+			false
+		);
+		Entries::insert(
+			array(
+				'source'   => 'contact-form-7',
+				'form_id'  => 1,
+				'crm'      => 'hubspot',
+				'created'  => Clock::mysql(),
+				'next_try' => Clock::mysql(),
+				'status'   => 'sent',
+				'email'    => 'visitor@example.com',
+			)
+		);
+		$_GET['tab'] = 'entries';
+		wp_cache_flush();
+		$wpdb->queries = array();
+		ob_start();
+		Screen::render();
+		$html = (string) ob_get_clean();
+		unset( $_GET['tab'] );
+		$ours = array_filter(
+			$wpdb->queries,
+			static fn( $query ) => 1 === preg_match( '/Performant\\\\FormsToCrm\\\\(?!Tests\\\\)/', (string) $query[2] ) && false === strpos( (string) $query[2], 'ActionScheduler' ) // Action Scheduler (Fluent Forms bundles it) is not ours to budget.
+		);
+		$this->assertGreaterThan( 0, count( $ours ) );
+		$this->assertLessThanOrEqual( 12, count( $ours ) );
+		$this->assertStringContainsString( 'perfcrm-diagnostics', $html );
+		foreach ( array( 'perfcrm_token', 'perfcrm_connection', 'perfcrm_mappings' ) as $option ) {
+			delete_option( $option );
+		}
+		Entries::delete_all();
+	}
 }
