@@ -64,6 +64,33 @@ final class Rest {
 				'permission_callback' => array( self::class, 'allowed' ),
 			)
 		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/mappings',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( self::class, 'save_mapping' ),
+				'permission_callback' => array( self::class, 'allowed' ),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/mappings/(?P<source>[a-z0-9_-]+)/(?P<form_id>\d+)',
+			array(
+				'methods'             => WP_REST_Server::DELETABLE,
+				'callback'            => array( self::class, 'delete_mapping' ),
+				'permission_callback' => array( self::class, 'allowed' ),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/forms/(?P<source>[a-z0-9_-]+)/(?P<form_id>\d+)/fields',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => array( self::class, 'form_fields' ),
+				'permission_callback' => array( self::class, 'allowed' ),
+			)
+		);
 	}
 
 	/**
@@ -103,5 +130,43 @@ final class Rest {
 	public static function refresh_fields() {
 		$result = Connection::refresh_fields();
 		return is_wp_error( $result ) ? $result : new WP_REST_Response( $result, 200 );
+	}
+
+	/**
+	 * `POST /mappings`.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function save_mapping( WP_REST_Request $request ) {
+		$result = Mappings::save( (array) $request->get_json_params() + (array) $request->get_body_params() + $request->get_params() );
+		return is_wp_error( $result ) ? $result : new WP_REST_Response( $result, 200 );
+	}
+
+	/**
+	 * `DELETE /mappings/<source>/<form_id>`.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function delete_mapping( WP_REST_Request $request ) {
+		if ( ! Mappings::delete( (string) $request['source'], (int) $request['form_id'] ) ) {
+			return new WP_Error( 'perfcrm_not_found', __( 'There is no mapping for that form.', 'performant-forms-to-crm' ), array( 'status' => 404 ) );
+		}
+		return new WP_REST_Response( array( 'deleted' => true ), 200 );
+	}
+
+	/**
+	 * `GET /forms/<source>/<form_id>/fields`.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function form_fields( WP_REST_Request $request ) {
+		$fields = Mappings::form_fields( (string) $request['source'], (int) $request['form_id'] );
+		if ( null === $fields ) {
+			return new WP_Error( 'perfcrm_not_found', __( 'That form was not found.', 'performant-forms-to-crm' ), array( 'status' => 404 ) );
+		}
+		return new WP_REST_Response( array( 'fields' => $fields ), 200 );
 	}
 }

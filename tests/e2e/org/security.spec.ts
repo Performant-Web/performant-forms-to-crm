@@ -11,7 +11,11 @@ import { setPluginStatus } from '../utils/main-flow';
 // or wrong one. tests/e2e/fixtures/security-probe.php lists our hooks and routes, and gives a user's
 // own nonce for an action (`nonce_for`).
 // WordPress lists the namespace's own index route (`/performant-crm/v1`) once a route is registered under it.
-const REST: string[] = [ '/performant-crm/v1', '/performant-crm/v1/connection', '/performant-crm/v1/fields/refresh' ];
+const REST: string[] = [ '/performant-crm/v1', '/performant-crm/v1/connection', '/performant-crm/v1/fields/refresh',
+	'/performant-crm/v1/mappings',
+	'/performant-crm/v1/mappings/(?P<source>[a-z0-9_-]+)/(?P<form_id>\\d+)',
+	'/performant-crm/v1/forms/(?P<source>[a-z0-9_-]+)/(?P<form_id>\\d+)/fields',
+];
 const AJAX: string[] = [];
 const ADMIN_POST: string[] = [];
 
@@ -20,6 +24,8 @@ const CALLS: { method: 'POST' | 'DELETE'; path: string; data?: Record< string, u
 	{ method: 'POST', path: '/connection', data: { crm: 'hubspot', token: 'e2e-test-token-xxxxxxxxxxxxxxxx' } },
 	{ method: 'DELETE', path: '/connection' },
 	{ method: 'POST', path: '/fields/refresh' },
+	{ method: 'POST', path: '/mappings', data: { source: 'cf7', form_id: 1, email_field: 'your-email', pairs: [] } },
+	{ method: 'DELETE', path: '/mappings/cf7/1' },
 ];
 
 const SUBSCRIBER = { username: 'perfcrm-e2e-subscriber', email: 'perfcrm-e2e-subscriber@example.com', password: 'perfcrm-e2e-Pass-1' };
@@ -67,15 +73,15 @@ test.describe( 'Org pain suite: our entry points', () => {
 
 	test( 'REST routes refuse anonymous users', async ( { browser } ) => {
 		const context = await freshContext( browser );
-		expect( await callAll( context.request, null ) ).toEqual( [ 401, 401, 401 ] );
+		expect( await callAll( context.request, null ) ).toEqual( [ 401, 401, 401, 401, 401 ] );
 		await context.close();
 		expect( connectionStored() ).toBe( false );
 	} );
 
 	test( 'REST routes refuse the administrator without a valid nonce', async ( { page } ) => {
 		// Without a nonce, WordPress treats the cookie as no login at all.
-		expect( await callAll( page.request, null ) ).toEqual( [ 401, 401, 401 ] );
-		expect( await callAll( page.request, 'not-a-nonce' ) ).toEqual( [ 403, 403, 403 ] );
+		expect( await callAll( page.request, null ) ).toEqual( [ 401, 401, 401, 401, 401 ] );
+		expect( await callAll( page.request, 'not-a-nonce' ) ).toEqual( [ 403, 403, 403, 403, 403 ] );
 		expect( connectionStored() ).toBe( false );
 	} );
 
@@ -88,7 +94,7 @@ test.describe( 'Org pain suite: our entry points', () => {
 			const probe = await page.request.get( '/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=wp_rest' );
 			const { nonce } = ( await probe.json() ) as Probe;
 			expect( nonce ).not.toBe( '' );
-			expect( await callAll( page.request, nonce ) ).toEqual( [ 403, 403, 403 ] );
+			expect( await callAll( page.request, nonce ) ).toEqual( [ 403, 403, 403, 403, 403 ] );
 			expect( connectionStored() ).toBe( false );
 		} finally {
 			await context.close();
