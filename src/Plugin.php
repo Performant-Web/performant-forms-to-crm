@@ -50,6 +50,9 @@ final class Plugin {
 				'time_limit' => SendJob::TIME_LIMIT,
 			)
 		);
+		if ( defined( 'WP_CLI' ) && WP_CLI ) {
+			\WP_CLI::add_command( 'performant-crm', Cli::class );
+		}
 		Forms::listen( array( Capture::class, 'submission' ) );
 
 		/**
