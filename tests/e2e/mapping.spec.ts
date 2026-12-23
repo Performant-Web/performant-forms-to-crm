@@ -67,6 +67,7 @@ test.describe( 'Forms tab and mapping editor (F2)', () => {
 		}
 		await editor.getByRole( 'button', { name: 'Save' } ).click();
 		await expect( page.locator( '[data-perfcrm-notice]' ) ).toHaveText( 'Mapping saved.' );
+		await expect( page ).toHaveURL( /tab=forms$/ );
 		await expect( row ).toContainText( 'On' );
 
 		await row.getByRole( 'link', { name: 'Edit' } ).click();
