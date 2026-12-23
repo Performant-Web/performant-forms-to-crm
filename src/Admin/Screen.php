@@ -79,8 +79,13 @@ final class Screen {
 		if ( $empty ) {
 			self::hubspot_choice( false );
 		} else {
-			self::tabs();
-			null === $connection ? self::hubspot_choice( false ) : self::connected( $connection );
+			$tab = self::tab();
+			self::tabs( $tab );
+			if ( 'forms' === $tab ) {
+				FormsTab::render( null, self::query( 'edit' ) );
+			} else {
+				null === $connection ? self::hubspot_choice( false ) : self::connected( $connection );
+			}
 		}
 		echo '</div>';
 	}
@@ -107,11 +112,37 @@ final class Screen {
 	}
 
 	/**
-	 * The tabs: Connection only, for now (the Forms and Entries tabs come with their issues).
+	 * The tab asked for: forms or connection (the Entries tab comes with its issue).
 	 */
-	private static function tabs(): void {
+	private static function tab(): string {
+		return 'forms' === self::query( 'tab' ) ? 'forms' : 'connection';
+	}
+
+	/**
+	 * One query argument of this screen's URL, for choosing what to show; no data is changed by it.
+	 *
+	 * @param string $name The argument.
+	 */
+	private static function query( string $name ): string {
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only navigation.
+		return isset( $_GET[ $name ] ) && is_string( $_GET[ $name ] ) ? sanitize_text_field( wp_unslash( $_GET[ $name ] ) ) : '';
+	}
+
+	/**
+	 * The tabs: Forms, then Connection.
+	 *
+	 * @param string $current The current tab.
+	 */
+	private static function tabs( string $current ): void {
+		$tabs = array(
+			'forms'      => __( 'Forms', 'performant-forms-to-crm' ),
+			'connection' => __( 'Connection', 'performant-forms-to-crm' ),
+		);
 		echo '<nav class="nav-tab-wrapper" aria-label="' . esc_attr__( 'Forms to CRM sections', 'performant-forms-to-crm' ) . '">';
-		printf( '<a href="%s" class="nav-tab nav-tab-active" aria-current="page">%s</a>', esc_url( Status::screen_url( 'connection' ) ), esc_html__( 'Connection', 'performant-forms-to-crm' ) );
+		foreach ( $tabs as $tab => $label ) {
+			$active = $tab === $current;
+			printf( '<a href="%s" class="nav-tab%s"%s>%s</a>', esc_url( Status::screen_url( $tab ) ), $active ? ' nav-tab-active' : '', $active ? ' aria-current="page"' : '', esc_html( $label ) );
+		}
 		echo '</nav>';
 	}
 
