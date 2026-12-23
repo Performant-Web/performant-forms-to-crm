@@ -47,6 +47,13 @@ final class EntriesTable extends \WP_List_Table {
 	private array $names = array();
 
 	/**
+	 * Each source's form titles by id, listed once per source however many forms it has rows for.
+	 *
+	 * @var array<string, array<int, string>>
+	 */
+	private array $titles = array();
+
+	/**
 	 * The database error of the read, if any.
 	 *
 	 * @var string
@@ -305,7 +312,10 @@ final class EntriesTable extends \WP_List_Table {
 			$this->names[ $key ] = sprintf( __( '%s (inactive)', 'performant-forms-to-crm' ), Forms::label( $source ) );
 			return $this->names[ $key ];
 		}
-		$title = FormsTab::title( $integration, $form_id );
+		if ( ! isset( $this->titles[ $source ] ) ) {
+			$this->titles[ $source ] = array_column( $integration->forms(), 'title', 'id' );
+		}
+		$title = $this->titles[ $source ][ $form_id ] ?? '';
 		/* translators: %d: a form's id. */
 		$title = '' === $title ? sprintf( __( 'Form #%d', 'performant-forms-to-crm' ), $form_id ) : $title;
 
