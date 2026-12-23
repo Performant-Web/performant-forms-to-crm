@@ -7,6 +7,7 @@
 
 namespace Performant\FormsToCrm\Admin;
 
+use Performant\FormsToCrm\Alert;
 use Performant\FormsToCrm\Connection;
 use Performant\FormsToCrm\Crm\Fields;
 use Performant\FormsToCrm\Entries;
@@ -85,6 +86,9 @@ final class Screen {
 			$tab         = self::tab( null !== $connection, $has_entries );
 			self::tabs( $tab, null !== $connection || $has_entries );
 			if ( 'entries' === $tab ) {
+				if ( null !== $connection ) {
+					self::alert_box();
+				}
 				EntriesTable::render( self::entries_query(), null !== $connection );
 			} elseif ( 'forms' === $tab ) {
 				FormsTab::render( null, self::query( 'edit' ) );
@@ -109,6 +113,17 @@ final class Screen {
 			printf( '<option value="%1$d"%2$s>%3$s</option>', (int) $choice, selected( $days, $choice, false ), esc_html( sprintf( _n( '%d day', '%d days', $choice, 'performant-forms-to-crm' ), $choice ) ) );
 		}
 		printf( '</select></p><p><button type="submit" class="button">%s</button></p></form>', esc_html__( 'Save', 'performant-forms-to-crm' ) );
+	}
+
+	/**
+	 * The alert box (F7), on the Entries and Connection tabs once connected; saved through POST /settings.
+	 */
+	private static function alert_box(): void {
+		echo '<form class="perfcrm-card perfcrm-alert" data-perfcrm-alert>';
+		printf( '<p><label><input type="checkbox" name="alert_on" value="1"%s> %s</label></p>', checked( Alert::is_on(), true, false ), esc_html__( 'Email me when entries fail or the connection breaks', 'performant-forms-to-crm' ) );
+		printf( '<p><label for="perfcrm-alert-email">%s</label><br>', esc_html__( 'Send the email to', 'performant-forms-to-crm' ) );
+		printf( '<input type="email" id="perfcrm-alert-email" name="alert_email" class="regular-text" value="%s" placeholder="%s"></p>', esc_attr( Alert::email() ), esc_attr( (string) get_option( 'admin_email' ) ) );
+		printf( '<p><button type="submit" class="button">%s</button></p></form>', esc_html__( 'Save', 'performant-forms-to-crm' ) );
 	}
 
 	/**
@@ -241,6 +256,7 @@ final class Screen {
 			esc_html__( 'Disconnect', 'performant-forms-to-crm' )
 		);
 		echo '</p></div>';
+		self::alert_box();
 		self::hubspot_choice( true );
 	}
 }

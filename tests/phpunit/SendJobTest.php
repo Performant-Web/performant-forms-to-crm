@@ -238,4 +238,39 @@ class SendJobTest extends WP_UnitTestCase {
 		$this->assertSame( 409, $status );
 		$this->assertSame( 'perfcrm_not_connected', $data['code'] );
 	}
+
+	/**
+	 * Run a batch with the alert on and wp_mail captured; the subjects sent.
+	 *
+	 * @param callable $start Starts the batch.
+	 * @return string[]
+	 */
+	private function alert_subjects( callable $start ): array {
+		update_option( 'perfcrm_settings', array( 'alert_on' => true ), false );
+		$subjects = array();
+		$capture  = static function ( $short_circuit, array $atts ) use ( &$subjects ) {
+			$subjects[] = (string) $atts['subject'];
+			return true;
+		};
+		add_filter( 'pre_wp_mail', $capture, 20, 2 );
+		$start();
+		remove_filter( 'pre_wp_mail', $capture, 20 );
+		return $subjects;
+	}
+
+	public function test_the_scheduled_batch_hands_its_failures_to_the_alert(): void {
+		$this->queue_many( 2 );
+		$this->answers( '400', '400' );
+		$subjects = $this->alert_subjects( fn() => $this->run_job() );
+		$this->assertCount( 1, $subjects );
+		$this->assertStringEndsWith( '2 entries were not delivered', $subjects[0] );
+	}
+
+	public function test_send_now_hands_a_broken_connection_to_the_alert(): void {
+		$this->queue_many( 1 );
+		$this->answers( '401' );
+		$subjects = $this->alert_subjects( fn() => $this->send_now() );
+		$this->assertCount( 1, $subjects );
+		$this->assertStringEndsWith( 'the connection to HubSpot needs attention', $subjects[0] );
+	}
 }

@@ -91,6 +91,31 @@ class SettingsRestTest extends WP_UnitTestCase {
 		$this->assertSame( '2030-01-01 00:00:00', $state['paused_until'] );
 	}
 
+	public function test_the_alert_is_saved_and_the_rest_kept() {
+		update_option( 'perfcrm_settings', array( 'retention_days' => 7 ), false );
+		$response = $this->post(
+			array(
+				'alert_on'    => true,
+				'alert_email' => ' ops@example.com ',
+			)
+		);
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertTrue( $response->get_data()['settings']['alert_on'] );
+		$this->assertSame( 'ops@example.com', $response->get_data()['settings']['alert_email'] );
+		$this->assertSame(
+			array(
+				'retention_days' => 7,
+				'alert_on'       => true,
+				'alert_email'    => 'ops@example.com',
+			),
+			get_option( 'perfcrm_settings' )
+		);
+
+		$this->assertSame( 200, $this->post( array( 'alert_email' => '' ) )->get_status() );
+		$this->assertSame( '', get_option( 'perfcrm_settings' )['alert_email'] );
+		$this->assertTrue( get_option( 'perfcrm_settings' )['alert_on'] );
+	}
+
 	/**
 	 * Bodies that must be refused, with the field named.
 	 *
@@ -102,6 +127,8 @@ class SettingsRestTest extends WP_UnitTestCase {
 			'keep'      => array( array( 'keep_data' => 'yes' ), 'keep_data' ),
 			'dismiss'   => array( array( 'dismiss_dropped' => false ), 'dismiss_dropped' ),
 			'empty'     => array( array(), '' ),
+			'address'   => array( array( 'alert_email' => 'not-an-address' ), 'alert_email' ),
+			'alert'     => array( array( 'alert_on' => 'yes' ), 'alert_on' ),
 			'mixed'     => array(
 				array(
 					'keep_data'      => true,

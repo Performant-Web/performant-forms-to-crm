@@ -167,20 +167,32 @@
 	}
 	editor( document.getElementById( 'perfcrm-mapping' ) );
 
-	// The foot: keep settings and retention, saved through POST /settings.
-	var foot = document.querySelector( '[data-perfcrm-settings]' );
-	if ( foot ) {
-		foot.addEventListener( 'submit', function ( event ) {
+	// The foot (keep settings, retention) and the alert box, saved through POST /settings.
+	settings( document.querySelector( '[data-perfcrm-settings]' ), function ( form ) {
+		return {
+			keep_data: form.elements.keep_data.checked,
+			retention_days: parseInt( form.elements.retention_days.value, 10 ),
+		};
+	} );
+	settings( document.querySelector( '[data-perfcrm-alert]' ), function ( form ) {
+		return {
+			alert_on: form.elements.alert_on.checked,
+			alert_email: form.elements.alert_email.value,
+		};
+	} );
+
+	function settings( form, data ) {
+		if ( ! form ) {
+			return;
+		}
+		form.addEventListener( 'submit', function ( event ) {
 			event.preventDefault();
-			var save = foot.querySelector( '[type="submit"]' );
+			var save = form.querySelector( '[type="submit"]' );
 			save.disabled = true;
 			apiFetch( {
 				path: '/performant-crm/v1/settings',
 				method: 'POST',
-				data: {
-					keep_data: foot.elements.keep_data.checked,
-					retention_days: parseInt( foot.elements.retention_days.value, 10 ),
-				},
+				data: data( form ),
 			} ).then(
 				function ( response ) {
 					try {
