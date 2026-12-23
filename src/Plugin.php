@@ -32,6 +32,7 @@ final class Plugin {
 		self::$booted = true;
 
 		Lifecycle::register();
+		Rest::register();
 		Jobs::register(
 			CleanupJob::NAME,
 			array(
