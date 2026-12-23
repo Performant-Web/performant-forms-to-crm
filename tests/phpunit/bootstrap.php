@@ -47,6 +47,16 @@ tests_add_filter(
 	}
 );
 
+// Fluent Forms' tables in the test database (its activation creates them in the site's database, not this one).
+tests_add_filter(
+	'setup_theme',
+	static function () {
+		if ( class_exists( '\\FluentForm\\Database\\DBMigrator' ) ) {
+			\FluentForm\Database\DBMigrator::run();
+		}
+	}
+);
+
 // WooCommerce's tables in the test database, as its own test suite creates them.
 tests_add_filter(
 	'setup_theme',
