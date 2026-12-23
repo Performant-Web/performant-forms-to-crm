@@ -1,0 +1,281 @@
+<?php
+/**
+ * The status header's first lines, the screen's query budget and asset sizes (SPEC F7, §10).
+ *
+ * @package Performant\FormsToCrm
+ */
+
+namespace Performant\FormsToCrm\Tests;
+
+use Performant\FormsToCrm\Admin\Screen;
+use Performant\FormsToCrm\Core\Clock;
+use Performant\FormsToCrm\Entries;
+use Performant\FormsToCrm\Lifecycle;
+use Performant\FormsToCrm\Status;
+use Performant\FormsToCrm\Tests\Support\RealTables;
+use WP_UnitTestCase;
+
+require_once __DIR__ . '/Support/RealTables.php';
+
+/**
+ * Covers Status and Admin\Screen.
+ */
+class StatusTest extends WP_UnitTestCase {
+
+	use RealTables;
+
+	const EMPTY_STATE = 'Connect your CRM to start sending form entries. Nothing is stored or sent until you do.';
+
+	public function set_up() {
+		parent::set_up();
+		$this->use_real_tables();
+		Lifecycle::ensure_installed();
+		Entries::delete_all();
+		foreach ( array( 'perfcrm_token', 'perfcrm_connection', 'perfcrm_fields', 'perfcrm_mappings', 'perfcrm_state', 'perfcrm_settings' ) as $option ) {
+			delete_option( $option );
+		}
+	}
+
+	public function tear_down() {
+		Entries::delete_all();
+		parent::tear_down();
+	}
+
+	/**
+	 * Store a connection.
+	 *
+	 * @param string      $state  `connected` or `broken`.
+	 * @param string|null $reason The broken reason.
+	 */
+	private function connect( string $state = 'connected', ?string $reason = null ): void {
+		update_option( 'perfcrm_token', 'test-token-xxxxxxxxxxxxxxxxxxxx', false );
+		update_option(
+			'perfcrm_connection',
+			array(
+				'crm'          => 'hubspot',
+				'state'        => $state,
+				'reason'       => $reason,
+				'connected_at' => Clock::mysql(),
+			),
+			false
+		);
+	}
+
+	/**
+	 * Store one mapping, on or off.
+	 *
+	 * @param bool $on Whether it is on.
+	 */
+	private function map( bool $on = true ): void {
+		update_option(
+			'perfcrm_mappings',
+			array(
+				'cf7:1' => array(
+					'source'  => 'cf7',
+					'form_id' => 1,
+					'crm'     => 'hubspot',
+					'on'      => $on,
+				),
+			),
+			false
+		);
+	}
+
+	/**
+	 * Add rows.
+	 *
+	 * @param string $status   Status.
+	 * @param int    $count    How many.
+	 * @param int    $age      Seconds since created and next_try.
+	 * @param string $sent_at  For sent rows.
+	 */
+	private function rows( string $status, int $count, int $age = 0, string $sent_at = '' ): void {
+		for ( $i = 0; $i < $count; $i++ ) {
+			Entries::insert(
+				array(
+					'source'   => 'cf7',
+					'form_id'  => 1,
+					'crm'      => 'hubspot',
+					'created'  => Clock::mysql( Clock::now() - $age ),
+					'next_try' => Clock::mysql( Clock::now() - $age ),
+					'status'   => $status,
+					'sent_at'  => '' === $sent_at ? null : $sent_at,
+				)
+			);
+		}
+	}
+
+	/**
+	 * Merge into perfcrm_state.
+	 *
+	 * @param array<string, mixed> $values Values.
+	 */
+	private function state( array $values ): void {
+		update_option( 'perfcrm_state', $values + (array) get_option( 'perfcrm_state', array() ), false );
+	}
+
+	public function test_not_connected_and_empty_gives_the_f1_sentence() {
+		$this->assertSame(
+			array(
+				'colour' => 'grey',
+				'text'   => self::EMPTY_STATE,
+			),
+			Status::header()
+		);
+	}
+
+	public function test_not_connected_with_mappings_or_entries_gives_the_grey_counts() {
+		$this->map();
+		$this->rows( 'queued', 2 );
+		$header = Status::header();
+		$this->assertSame( 'grey', $header['colour'] );
+		$this->assertSame( 'No CRM is connected. 2 entries are waiting and 1 forms are mapped. Connect again to send them.', $header['text'] );
+	}
+
+	public function test_a_table_that_cannot_be_created_is_red_and_wins() {
+		global $wpdb;
+		$table = Entries::table();
+		$wpdb->query( "DROP TABLE IF EXISTS {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table.
+		delete_option( 'perfcrm_db_version' );
+		$this->connect( 'broken', 'token' );
+		$break = static function ( $query ) use ( $table ) {
+			return 0 === strpos( ltrim( $query ), 'CREATE TABLE' ) ? str_replace( $table, 'perfcrm entries', $query ) : $query;
+		};
+		add_filter( 'query', $break );
+		$header = Status::header();
+		remove_filter( 'query', $break );
+
+		$this->assertSame( 'red', $header['colour'] );
+		$this->assertStringStartsWith( 'The plugin\'s table could not be created: ', $header['text'] );
+		$this->assertTrue( Lifecycle::ensure_installed(), 'The next visit tries again.' );
+	}
+
+	public function test_broken_is_red_by_reason_and_wins_over_failed() {
+		$this->connect( 'broken', 'token' );
+		$this->rows( 'queued', 3 );
+		$this->rows( 'failed', 1 );
+		$header = Status::header();
+		$this->assertSame( 'red', $header['colour'] );
+		$this->assertSame( 'HubSpot rejected the saved token. 3 entries are waiting and will be sent when you connect again. They are kept for 30 days.', $header['text'] );
+		$this->assertStringContainsString( 'tab=connection', $header['link']['url'] );
+
+		$this->connect( 'broken', 'scope' );
+		update_option( 'perfcrm_settings', array( 'retention_days' => 7 ), false );
+		$this->assertSame( 'The HubSpot app is missing the permission crm.objects.contacts.write. 3 entries are waiting and will be sent when you connect again. They are kept for 7 days.', Status::header()['text'] );
+	}
+
+	public function test_failed_is_red_and_wins_over_paused() {
+		$this->connect();
+		$this->map();
+		$this->rows( 'failed', 2 );
+		$this->state( array( 'paused_until' => Clock::mysql( Clock::now() + 600 ) ) );
+		$this->assertSame(
+			array(
+				'colour' => 'red',
+				'text'   => '2 entries could not be delivered.',
+			),
+			Status::header()
+		);
+	}
+
+	public function test_paused_is_amber_and_wins_over_the_scheduler() {
+		$this->connect();
+		$this->map();
+		$this->rows( 'queued', 2, 3600 );
+		$until = Clock::now() + 600;
+		$this->state( array( 'paused_until' => Clock::mysql( $until ) ) );
+		$header = Status::header();
+		$this->assertSame( 'amber', $header['colour'] );
+		$this->assertSame( 'HubSpot asked us to slow down. Sending resumes at ' . Status::local_time( $until ) . '. 2 entries are waiting.', $header['text'] );
+	}
+
+	public function test_a_scheduler_that_has_not_run_is_amber_with_send_now() {
+		$this->connect();
+		$this->map();
+		$this->rows( 'queued', 2, 1800 );
+		$header = Status::header();
+		$this->assertSame( 'amber', $header['colour'] );
+		$this->assertSame( '2 entries are waiting, but the site\'s scheduler has not run. Press Send now, and check that WP-Cron works on this site.', $header['text'] );
+		$this->assertSame( '/send', $header['action']['route'] );
+		$this->assertSame( 'POST', $header['action']['method'] );
+
+		$this->state( array( 'last_run' => Clock::mysql( Clock::now() - 60 ) ) );
+		$this->assertStringNotContainsString( 'scheduler', Status::header()['text'], 'A recent run clears it.' );
+	}
+
+	public function test_retry_entries_are_amber() {
+		$this->connect();
+		$this->map();
+		$this->rows( 'retry', 1, -600 );
+		$header = Status::header();
+		$this->assertSame( 'amber', $header['colour'] );
+		$this->assertStringStartsWith( '1 entries will be tried again; the next at ', $header['text'] );
+	}
+
+	public function test_connected_without_a_mapping_on_is_amber() {
+		$this->connect();
+		$this->map( false );
+		$this->assertSame(
+			array(
+				'colour' => 'amber',
+				'text'   => 'Connected to HubSpot. Map a form to start sending.',
+			),
+			Status::header()
+		);
+	}
+
+	public function test_connected_with_a_mapping_is_green() {
+		$this->connect();
+		$this->map();
+		$this->rows( 'sent', 2, 0, Clock::mysql() );
+		$this->rows( 'sent', 1, 0, Clock::mysql( Clock::now() - 40 * DAY_IN_SECONDS ) );
+		$this->assertSame( 'Connected to HubSpot. 2 entries sent in the last 30 days.', Status::header()['text'] );
+
+		$last = Clock::mysql();
+		$this->state( array( 'last_success' => $last ) );
+		$header = Status::header();
+		$this->assertSame( 'green', $header['colour'] );
+		$this->assertSame( 'Connected to HubSpot. 2 entries sent in the last 30 days. Last sent ' . Status::local_time( $last ) . '.', $header['text'] );
+	}
+
+	public function test_get_status_has_no_token() {
+		$this->connect();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$response = rest_do_request( new \WP_REST_Request( 'GET', '/performant-crm/v1/status' ) );
+		$this->assertSame( 200, $response->get_status() );
+		$data = $response->get_data();
+		$this->assertSame( array( 'header', 'counts', 'job' ), array_keys( $data ) );
+		$this->assertStringNotContainsString( 'test-token', (string) wp_json_encode( $data ) );
+
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'subscriber' ) ) );
+		$this->assertSame( 403, rest_do_request( new \WP_REST_Request( 'GET', '/performant-crm/v1/status' ) )->get_status() );
+	}
+
+	public function test_the_screen_with_no_data_stays_within_twelve_queries_of_ours() {
+		global $wpdb;
+		if ( ! defined( 'SAVEQUERIES' ) ) {
+			define( 'SAVEQUERIES', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress's own constant.
+		}
+		if ( ! SAVEQUERIES ) {
+			$this->markTestSkipped( 'SAVEQUERIES is defined false.' );
+		}
+		wp_cache_flush();
+		$wpdb->queries = array();
+		ob_start();
+		Screen::render();
+		$html = (string) ob_get_clean();
+		$ours = array_filter(
+			$wpdb->queries,
+			static fn( $query ) => 1 === preg_match( '/Performant\\\\FormsToCrm\\\\(?!Tests\\\\)/', (string) $query[2] )
+		);
+		$this->assertLessThanOrEqual( 12, count( $ours ) );
+		$this->assertStringContainsString( self::EMPTY_STATE, $html );
+		$this->assertStringNotContainsString( 'nav-tab', $html, 'The empty state has no tabs.' );
+	}
+
+	public function test_the_assets_stay_within_their_gzipped_budgets() {
+		$dir = dirname( __DIR__, 2 ) . '/assets/';
+		$this->assertLessThanOrEqual( 15 * 1024, strlen( (string) gzencode( (string) file_get_contents( $dir . 'mapping.js' ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+		$this->assertLessThanOrEqual( 4 * 1024, strlen( (string) gzencode( (string) file_get_contents( $dir . 'admin.css' ) ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- A local file.
+	}
+}

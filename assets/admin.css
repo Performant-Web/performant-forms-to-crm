@@ -1,0 +1,22 @@
+/* Forms to CRM: the screen's status header and cards (SPEC F7). Loaded on our screen only. */
+.perfcrm-status {
+	margin: 16px 0;
+	padding: 1px 12px;
+	border-left: 4px solid #8c8f94;
+	background: #fff;
+	box-shadow: 0 1px 1px rgba(0, 0, 0, 0.04);
+}
+.perfcrm-status--red { border-left-color: #d63638; }
+.perfcrm-status--amber { border-left-color: #dba617; }
+.perfcrm-status--green { border-left-color: #00a32a; }
+.perfcrm-status--grey { border-left-color: #8c8f94; }
+.perfcrm-status .button { margin-left: 8px; vertical-align: baseline; }
+.perfcrm-card {
+	max-width: 640px;
+	margin: 16px 0;
+	padding: 8px 16px;
+	border: 1px solid #c3c4c7;
+	background: #fff;
+}
+.perfcrm-card ol { margin-left: 1.5em; }
+.perfcrm [data-perfcrm-notice][hidden] { display: none; }

@@ -12,6 +12,7 @@ import { setPluginStatus } from '../utils/main-flow';
 // own nonce for an action (`nonce_for`).
 // WordPress lists the namespace's own index route (`/performant-crm/v1`) once a route is registered under it.
 const REST: string[] = [ '/performant-crm/v1', '/performant-crm/v1/connection', '/performant-crm/v1/fields/refresh',
+	'/performant-crm/v1/status',
 	'/performant-crm/v1/send',
 	'/performant-crm/v1/mappings',
 	'/performant-crm/v1/mappings/(?P<source>[a-z0-9_-]+)/(?P<form_id>\\d+)',

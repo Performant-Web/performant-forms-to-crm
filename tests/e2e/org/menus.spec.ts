@@ -8,7 +8,7 @@ const PLUGIN = 'performant-forms-to-crm/performant-forms-to-crm';
 
 type Entry = { key: string; label: string };
 
-const OURS: Entry[] = [];
+const OURS: Entry[] = [ { key: 'tools.php → tools.php?page=performant-forms-to-crm', label: 'Forms to CRM' } ];
 
 async function menuSnapshot( page: Page ): Promise< Entry[] > {
 	await page.goto( '/wp-admin/index.php' );
