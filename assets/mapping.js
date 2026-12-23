@@ -23,6 +23,99 @@
 		notice.hidden = false;
 	}
 
+	// The mapping editor (F2): add and remove rows, save the whole mapping, show a 400 beside its input.
+	function editor( form ) {
+		if ( ! form ) {
+			return;
+		}
+		var rows = form.querySelector( '[data-perfcrm-pairs]' );
+		var add = form.querySelector( '[data-perfcrm-add]' );
+		var max = parseInt( form.getAttribute( 'data-max' ), 10 ) || 30;
+
+		function limit() {
+			var full = rows.querySelectorAll( '[data-perfcrm-pair]' ).length >= max;
+			add.disabled = full;
+			form.querySelector( '[data-perfcrm-max]' ).hidden = ! full;
+		}
+
+		function clear() {
+			form.querySelectorAll( '[data-perfcrm-error]' ).forEach( function ( slot ) {
+				slot.hidden = true;
+				slot.textContent = '';
+			} );
+		}
+
+		function slot( field ) {
+			var pairs = rows.querySelectorAll( '[data-perfcrm-pair]' );
+			var match = /^pairs\[(\d+)\]/.exec( field || '' );
+			var row = match ? pairs[ parseInt( match[ 1 ], 10 ) ] : null;
+			pairs.forEach( function ( pair ) {
+				if ( ! row && field && pair.querySelector( '[name="crm_field"]' ).value === field ) {
+					row = pair;
+				}
+			} );
+			return row
+				? row.querySelector( '[data-perfcrm-error]' )
+				: form.querySelector( '[data-perfcrm-error="' + ( field || '' ).replace( /[^a-z_]/g, '' ) + '"]' );
+		}
+
+		function data() {
+			var pairs = [];
+			rows.querySelectorAll( '[data-perfcrm-pair]' ).forEach( function ( pair ) {
+				pairs.push( {
+					crm_field: pair.querySelector( '[name="crm_field"]' ).value,
+					form_field: pair.querySelector( '[name="form_field"]' ).value,
+				} );
+			} );
+			var existing = form.querySelector( '[name="existing"]:checked' );
+			return {
+				source: form.getAttribute( 'data-source' ),
+				form_id: parseInt( form.getAttribute( 'data-form-id' ), 10 ),
+				email_field: form.elements.email_field.value,
+				consent_field: form.elements.consent_field.value,
+				existing: existing ? existing.value : 'keep',
+				on: form.elements.on.checked,
+				pairs: pairs,
+			};
+		}
+
+		add.addEventListener( 'click', function () {
+			rows.appendChild( document.getElementById( 'perfcrm-pair-template' ).content.cloneNode( true ) );
+			limit();
+		} );
+		rows.addEventListener( 'click', function ( event ) {
+			var remove = event.target.closest( '[data-perfcrm-remove]' );
+			if ( remove ) {
+				remove.closest( '[data-perfcrm-pair]' ).remove();
+				limit();
+			}
+		} );
+		form.addEventListener( 'submit', function ( event ) {
+			event.preventDefault();
+			clear();
+			var save = form.querySelector( '[type="submit"]' );
+			save.disabled = true;
+			apiFetch( { path: '/performant-crm/v1/mappings', method: 'POST', data: data() } ).then(
+				function () {
+					try {
+						window.sessionStorage.setItem( KEY, form.getAttribute( 'data-saved' ) );
+					} catch ( e ) {}
+					window.location.href = form.getAttribute( 'data-list' );
+				},
+				function ( error ) {
+					var message = ( error && error.message ) || 'Error';
+					var where = slot( error && error.data && error.data.field );
+					save.disabled = false;
+					if ( where ) {
+						where.textContent = message;
+						where.hidden = false;
+					}
+					show( 'error', message );
+				}
+			);
+		} );
+	}
+
 	function body( button ) {
 		var data = JSON.parse( button.getAttribute( 'data-perfcrm-body' ) || '{}' );
 		( button.getAttribute( 'data-perfcrm-inputs' ) || '' ).split( ' ' ).forEach( function ( id ) {
@@ -69,6 +162,8 @@
 	if ( ! apiFetch ) {
 		return;
 	}
+	editor( document.getElementById( 'perfcrm-mapping' ) );
+
 	document.addEventListener( 'click', function ( event ) {
 		var button = event.target.closest && event.target.closest( '[data-perfcrm-action]' );
 		if ( ! button ) {

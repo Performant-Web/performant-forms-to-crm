@@ -1,0 +1,96 @@
+import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { testsCli, wpCli } from './utils/debug-log';
+
+// SPEC F2 and §12 mapping.spec (P4): the Forms tab and the mapping editor, with HubSpot connected through the CRM
+// lab (tests/e2e/fixtures/crm-lab.php) and Contact Form 7's default form.
+const FORMS = '/wp-admin/tools.php?page=performant-forms-to-crm&tab=forms';
+const CONNECTION = '/wp-admin/tools.php?page=performant-forms-to-crm&tab=connection';
+const TOKEN = 'pat-e2e-mapping-token-xxxxxxxxxxxxxxxx';
+const LAB = 'wp-content/mu-plugins/perfcrm-crm-lab.php';
+
+function lab( queue: string[] ): void {
+	testsCli( `printf '%s' '${ JSON.stringify( { queue } ) }' > wp-content/perfcrm-lab.json` );
+}
+
+function freshInstall(): void {
+	wpCli( 'option delete perfcrm_connection perfcrm_token perfcrm_fields perfcrm_mappings perfcrm_state' );
+}
+
+test.describe( 'Forms tab and mapping editor (F2)', () => {
+	let formId = '';
+
+	test.beforeAll( () => {
+		testsCli(
+			`mkdir -p wp-content/mu-plugins && printf '%s\\n' '<?php' "require WP_PLUGIN_DIR . '/performant-forms-to-crm/tests/e2e/fixtures/crm-lab.php';" > ${ LAB }`
+		);
+		formId = wpCli( 'post list --post_type=wpcf7_contact_form --orderby=ID --order=ASC --field=ID --posts_per_page=1' ).trim();
+		if ( '' === formId ) {
+			formId = wpCli(
+				`eval '$f = WPCF7_ContactForm::get_template(); $f->set_title( "Contact form 1" ); echo $f->save();'`
+			).trim();
+		}
+	} );
+
+	test.afterAll( () => {
+		testsCli( `rm -f ${ LAB } wp-content/perfcrm-lab.json wp-content/perfcrm-lab-requests.jsonl` );
+		freshInstall();
+	} );
+
+	test.beforeEach( () => {
+		freshInstall();
+		lab( [ 'properties-200' ] );
+	} );
+
+	test( 'map the default form, reopen it, refuse a duplicate, delete it', async ( { page } ) => {
+		await page.goto( CONNECTION );
+		await page.getByLabel( 'HubSpot access token' ).fill( TOKEN );
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.' );
+
+		await page.goto( FORMS );
+		const row = page.locator( `[data-perfcrm-form="cf7:${ formId }"]` );
+		await expect( row ).toContainText( 'Not mapped' );
+		await row.getByRole( 'link', { name: 'Map' } ).click();
+
+		const editor = page.locator( '#perfcrm-mapping' );
+		await editor.getByLabel( 'Email field' ).selectOption( 'your-email' );
+		const choices: [ string, string ][] = [
+			[ 'Full name (split into first and last name)', 'your-name' ],
+			[ 'Favorite color', 'your-subject' ],
+			[ 'Phone number', 'your-message' ],
+		];
+		const pairs = editor.locator( '[data-perfcrm-pairs] [data-perfcrm-pair]' );
+		for ( const [ index, [ crm, field ] ] of choices.entries() ) {
+			await editor.getByRole( 'button', { name: 'Add a field' } ).click();
+			await pairs.nth( index ).getByLabel( 'CRM field' ).selectOption( { label: crm } );
+			await pairs.nth( index ).getByLabel( 'Form field' ).selectOption( field );
+		}
+		await editor.getByRole( 'button', { name: 'Save' } ).click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toHaveText( 'Mapping saved.' );
+		await expect( row ).toContainText( 'On' );
+
+		await row.getByRole( 'link', { name: 'Edit' } ).click();
+		await expect( editor.getByLabel( 'Email field' ) ).toHaveValue( 'your-email' );
+		await expect( pairs ).toHaveCount( 3 );
+		await expect( pairs.nth( 0 ).getByLabel( 'CRM field' ) ).toHaveValue( 'perfcrm:fullname' );
+		await expect( pairs.nth( 0 ).getByLabel( 'Form field' ) ).toHaveValue( 'your-name' );
+		await expect( pairs.nth( 1 ).getByLabel( 'CRM field' ) ).toHaveValue( 'favorite_color' );
+		await expect( pairs.nth( 1 ).getByLabel( 'Form field' ) ).toHaveValue( 'your-subject' );
+		await expect( pairs.nth( 2 ).getByLabel( 'CRM field' ) ).toHaveValue( 'phone' );
+		await expect( pairs.nth( 2 ).getByLabel( 'Form field' ) ).toHaveValue( 'your-message' );
+
+		const before = wpCli( 'option get perfcrm_mappings --format=json' );
+		await pairs.nth( 2 ).getByLabel( 'CRM field' ).selectOption( 'favorite_color' );
+		await editor.getByRole( 'button', { name: 'Save' } ).click();
+		await expect( pairs.nth( 2 ).locator( '[data-perfcrm-error]' ) ).toHaveText( 'Each CRM field can be used once.' );
+		expect( wpCli( 'option get perfcrm_mappings --format=json' ) ).toBe( before );
+
+		await editor.getByRole( 'link', { name: 'Cancel' } ).click();
+		page.once( 'dialog', ( dialog ) => {
+			expect( dialog.message() ).toContain( 'Delete the mapping of' );
+			void dialog.accept();
+		} );
+		await row.getByRole( 'button', { name: 'Delete' } ).click();
+		await expect( row ).toContainText( 'Not mapped' );
+	} );
+} );

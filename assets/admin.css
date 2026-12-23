@@ -20,3 +20,9 @@
 }
 .perfcrm-card ol { margin-left: 1.5em; }
 .perfcrm [data-perfcrm-notice][hidden] { display: none; }
+.perfcrm-forms { max-width: 960px; margin-bottom: 16px; }
+.perfcrm-editor fieldset { margin: 12px 0; }
+.perfcrm-editor legend { font-weight: 600; }
+.perfcrm-pair { margin: 6px 0; }
+.perfcrm-gone, .perfcrm-error, .perfcrm-attention { color: #b32d2e; }
+.perfcrm [data-perfcrm-error][hidden], .perfcrm [data-perfcrm-max][hidden] { display: none; }
