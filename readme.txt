@@ -26,6 +26,10 @@ The Connection tab links to HubSpot's guide to private apps (https://developers.
 
 HubSpot's [terms of service](https://legal.hubspot.com/terms-of-service) and [privacy policy](https://legal.hubspot.com/privacy-policy).
 
+= Privacy Policy Guide =
+
+The text the plugin suggests for your privacy policy (Settings → Privacy) links to the connected CRM's privacy policy, or, before you connect, to both [HubSpot's](https://legal.hubspot.com/privacy-policy) and [Pipedrive's privacy policy](https://www.pipedrive.com/en/privacy). These are links only: the plugin sends nothing there.
+
 == Changelog ==
 
 = 0.1.0 =
