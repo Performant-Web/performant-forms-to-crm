@@ -161,6 +161,39 @@ class DiagnosticsTest extends WP_UnitTestCase {
 		Lifecycle::ensure_installed();
 	}
 
+	public function test_the_theme_line_has_the_name_and_the_version() {
+		$theme = wp_get_theme();
+		$this->assertStringContainsString( 'Theme: ' . $theme->get( 'Name' ) . ' ' . $theme->get( 'Version' ) . "\n", Status::diagnostics() );
+	}
+
+	public function test_a_missing_table_is_said_on_the_screen() {
+		global $wpdb;
+		$this->fixture( 'ops@example.com' );
+		$table = Entries::table();
+		$wpdb->query( "DROP TABLE IF EXISTS {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table.
+		$_GET['tab'] = 'entries';
+		ob_start();
+		Screen::render();
+		$html = (string) ob_get_clean();
+		unset( $_GET['tab'] );
+		delete_option( 'perfcrm_db_version' );
+		Lifecycle::ensure_installed();
+		$this->assertStringContainsString( 'Entries: table missing:', $html );
+		$this->assertStringNotContainsString( 'queued 0, retry 0', $html );
+	}
+
+	public function test_a_network_active_plugin_is_listed_once_marked_network() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Single site: there are no network-active plugins.' );
+		}
+		update_site_option( 'active_sitewide_plugins', array( 'fake-network/fake.php' => time() ) );
+		update_option( 'active_plugins', array( 'fake-network/fake.php' ), false );
+		$block = Status::diagnostics();
+		delete_site_option( 'active_sitewide_plugins' );
+		delete_option( 'active_plugins' );
+		$this->assertSame( 1, substr_count( $block, 'fake-network/fake.php (network)' ) );
+	}
+
 	public function test_the_screen_foot_has_the_block_on_each_tab() {
 		$this->fixture( '' );
 		foreach ( array( 'entries', 'forms', 'connection' ) as $tab ) {

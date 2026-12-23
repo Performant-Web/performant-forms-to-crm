@@ -485,7 +485,7 @@ Indexes: `(status, next_try)` for the job and the status header's counts; `(crea
 | `src/Sender.php`, `src/Jobs/*` | F4, F6 | administrator |
 | `src/Alert.php` | F7 | administrator |
 | `src/Privacy.php` | F6 | administrator |
-| `src/Admin/Screen.php`, `assets/mapping.js`, `src/Status.php` | F1, F2, F5, F7 | administrator, subscriber (refused) |
+| `src/Admin/Screen.php`, `assets/mapping.js`, `src/Status.php`, `src/Diagnostics.php` | F1, F2, F5, F7 | administrator, subscriber (refused) |
 | `src/Rest.php` | F1, F2, F4, F5, F7 | administrator, subscriber and logged-out (refused) |
 | `src/Cli.php` | F7 | shell user |
 | `src/Lifecycle.php` | §14 | administrator, network administrator |

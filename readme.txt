@@ -51,6 +51,7 @@ The exit code is 0 when it worked, 1 when the site cannot do it (no CRM connecte
 
 = 0.1.0 =
 * In development.
+* Copy diagnostics: the theme's name and version (not only its slug); a missing entries table is said on the screen, not shown as zero entries; network-active plugins are listed on multisite, marked (network).
 * WP-CLI: `wp performant-crm status`, `list`, `send` and `resend`, with exit codes 0, 1 and 2.
 * Activation creates the entries table; uninstall removes the table, the options and the scheduled jobs on every site ("Keep settings" keeps the mappings and the settings).
 * Connect HubSpot with your private app's access token: one request loads the contact fields; Disconnect keeps mappings and entries; switching CRM asks first. REST routes `performant-crm/v1/connection` and `/fields/refresh`.

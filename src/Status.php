@@ -24,16 +24,17 @@ final class Status {
 	/**
 	 * The status header: `colour`, `text`, and optionally `link` (url, label) and `action` (label, route, method).
 	 *
+	 * @param array<string, int>|null $counts Entries by status, when the caller already has them (the screen does: one query, not two).
 	 * @return array<string, mixed>
 	 */
-	public static function header(): array {
+	public static function header( ?array $counts = null ): array {
 		$installed = Lifecycle::ensure_installed();
 		if ( is_wp_error( $installed ) ) {
 			/* translators: %s: the database error. */
 			return self::line( 'red', sprintf( __( 'The plugin\'s table could not be created: %s', 'performant-forms-to-crm' ), $installed->get_error_message() ) );
 		}
 		$connection = Connection::get();
-		$counts     = Entries::count_by_status();
+		$counts     = $counts ?? Entries::count_by_status();
 		$waiting    = ( $counts['queued'] ?? 0 ) + ( $counts['retry'] ?? 0 );
 		if ( null === $connection ) {
 			return self::not_connected( $counts, $waiting );
