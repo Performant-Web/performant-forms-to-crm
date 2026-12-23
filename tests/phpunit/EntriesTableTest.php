@@ -10,6 +10,7 @@ namespace Performant\FormsToCrm\Tests;
 use Performant\FormsToCrm\Admin\EntriesTable;
 use Performant\FormsToCrm\Admin\Screen;
 use Performant\FormsToCrm\Entries;
+use Performant\FormsToCrm\Forms;
 use Performant\FormsToCrm\Tests\Support\SendFixtures;
 use WP_UnitTestCase;
 
@@ -123,6 +124,31 @@ class EntriesTableTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Invalid property', $html );
 		$this->assertStringContainsString( 'Resend all failed (3)', $html );
 		$this->assertStringContainsString( 'Delete all failed (3)', $html );
+	}
+
+	public function test_an_inactive_plugin_shows_its_name_not_its_source() {
+		// Contact Form 7 is loaded in this suite, so its inactive label is checked through Forms::label().
+		$this->assertSame( 'Contact Form 7', Forms::label( 'cf7' ) );
+		$this->assertSame( 'wpforms', Forms::label( 'wpforms' ) );
+
+		// A source outside Forms::KNOWN has no plugin to name, so the raw source is shown.
+		Entries::insert(
+			array(
+				'source'     => 'wpforms',
+				'form_id'    => 7,
+				'created'    => gmdate( 'Y-m-d H:i:s' ),
+				'status'     => 'failed',
+				'crm'        => 'hubspot',
+				'email'      => 'wp@example.com',
+				'payload'    => null,
+				'reason'     => 'rejected',
+				'attempts'   => 1,
+				'last_code'  => 400,
+				'last_error' => 'Invalid property',
+			)
+		);
+		$html = $this->html();
+		$this->assertStringContainsString( 'wpforms (inactive)', $html );
 	}
 
 	public function test_skipped_rows_show_a_dash_for_the_email() {
