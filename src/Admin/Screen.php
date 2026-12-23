@@ -9,6 +9,7 @@ namespace Performant\FormsToCrm\Admin;
 
 use Performant\FormsToCrm\Alert;
 use Performant\FormsToCrm\Connection;
+use Performant\FormsToCrm\Core\Events;
 use Performant\FormsToCrm\Crm\Fields;
 use Performant\FormsToCrm\Entries;
 use Performant\FormsToCrm\Jobs\CleanupJob;
@@ -71,9 +72,14 @@ final class Screen {
 	 * The screen.
 	 */
 	public static function render(): void {
+		if ( function_exists( 'wp_prime_option_caches' ) ) {
+			// One query for the options this screen reads, instead of one each.
+			wp_prime_option_caches( array( Connection::OPTION, Connection::STATE_OPTION, Connection::MAPPINGS, Lifecycle::KEEP_OPTION, 'perfcrm_settings', Events::OPTION ) );
+		}
 		$header     = Status::header();
 		$connection = Connection::get();
-		$empty      = null === $connection && array() === Mappings::all() && 0 === array_sum( Entries::count_by_status() );
+		$counts     = Entries::count_by_status();
+		$empty      = null === $connection && array() === Mappings::all() && 0 === array_sum( $counts );
 
 		echo '<div class="wrap perfcrm">';
 		echo '<h1>' . esc_html__( 'Forms to CRM', 'performant-forms-to-crm' ) . '</h1>';
@@ -82,7 +88,7 @@ final class Screen {
 		if ( $empty ) {
 			self::hubspot_choice( false );
 		} else {
-			$has_entries = array_sum( Entries::count_by_status() ) > 0;
+			$has_entries = array_sum( $counts ) > 0;
 			$tab         = self::tab( null !== $connection, $has_entries );
 			self::tabs( $tab, null !== $connection || $has_entries );
 			if ( 'entries' === $tab ) {
@@ -97,6 +103,7 @@ final class Screen {
 			}
 		}
 		self::foot();
+		self::diagnostics( $header, $counts );
 		echo '</div>';
 	}
 
@@ -113,6 +120,19 @@ final class Screen {
 			printf( '<option value="%1$d"%2$s>%3$s</option>', (int) $choice, selected( $days, $choice, false ), esc_html( sprintf( _n( '%d day', '%d days', $choice, 'performant-forms-to-crm' ), $choice ) ) );
 		}
 		printf( '</select></p><p><button type="submit" class="button">%s</button></p></form>', esc_html__( 'Save', 'performant-forms-to-crm' ) );
+	}
+
+	/**
+	 * Copy diagnostics (F7, CORE C8): a button and the block in a read-only box, which works without JavaScript.
+	 *
+	 * @param array<string, mixed> $header Status::header()'s line, already built.
+	 * @param array<string, int>   $counts Entries by status.
+	 */
+	private static function diagnostics( array $header, array $counts ): void {
+		echo '<details class="perfcrm-diagnostics"><summary>' . esc_html__( 'Diagnostics', 'performant-forms-to-crm' ) . '</summary>';
+		printf( '<p><label for="perfcrm-diagnostics">%s</label><br>', esc_html__( 'Diagnostics', 'performant-forms-to-crm' ) );
+		printf( '<textarea id="perfcrm-diagnostics" class="large-text code" rows="12" readonly>%s</textarea></p>', esc_textarea( Status::diagnostics( $header, $counts ) ) );
+		printf( '<p><button type="button" class="button" data-perfcrm-copy="perfcrm-diagnostics" data-perfcrm-copied="%s">%s</button></p></details>', esc_attr__( 'Copied.', 'performant-forms-to-crm' ), esc_html__( 'Copy diagnostics', 'performant-forms-to-crm' ) );
 	}
 
 	/**
