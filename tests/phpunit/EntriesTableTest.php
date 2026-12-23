@@ -1,0 +1,176 @@
+<?php
+/**
+ * The Entries tab's list, filters, search and states, as rendered HTML (SPEC F5).
+ *
+ * @package Performant\FormsToCrm
+ */
+
+namespace Performant\FormsToCrm\Tests;
+
+use Performant\FormsToCrm\Admin\EntriesTable;
+use Performant\FormsToCrm\Admin\Screen;
+use Performant\FormsToCrm\Entries;
+use Performant\FormsToCrm\Tests\Support\SendFixtures;
+use WP_UnitTestCase;
+
+require_once __DIR__ . '/Support/SendFixtures.php';
+
+/**
+ * F5's 12-entry fixture through the table.
+ */
+class EntriesTableTest extends WP_UnitTestCase {
+
+	use SendFixtures;
+
+	/**
+	 * The fixture's rows.
+	 *
+	 * @var array<int, array<string, mixed>>
+	 */
+	private array $rows = array();
+
+	public function set_up() {
+		parent::set_up();
+		$this->set_up_sending();
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
+		$this->rows = require dirname( __DIR__ ) . '/fixtures/entries.php';
+	}
+
+	public function tear_down() {
+		unset( $_GET['tab'] );
+		$this->tear_down_sending();
+		parent::tear_down();
+	}
+
+	/**
+	 * The tab for some query arguments.
+	 *
+	 * @param array<string, string> $query     Arguments.
+	 * @param bool                  $connected Whether a CRM is connected.
+	 */
+	private function html( array $query = array(), bool $connected = true ): string {
+		ob_start();
+		EntriesTable::render( $query, $connected );
+		return (string) ob_get_clean();
+	}
+
+	/**
+	 * The ids of the rows listed, in order.
+	 *
+	 * @param string $html The tab.
+	 * @return int[]
+	 */
+	private function ids( string $html ): array {
+		preg_match_all( '/name="ids\[\]" value="(\d+)"/', $html, $matches );
+		return array_map( 'intval', $matches[1] );
+	}
+
+	public function test_undelivered_lists_seven_rows_newest_first() {
+		$ids = $this->ids( $this->html( array( 'status' => 'undelivered' ) ) );
+		$this->assertCount( 7, $ids );
+		$expected = array_reverse( array_column( array_slice( $this->rows, 3, 7 ), 'id' ) );
+		$this->assertSame( $expected, $ids );
+	}
+
+	public function test_each_status_lists_its_count() {
+		$counts = array(
+			'sent'    => 3,
+			'queued'  => 2,
+			'retry'   => 2,
+			'failed'  => 3,
+			'skipped' => 2,
+		);
+		foreach ( $counts as $status => $count ) {
+			$this->assertCount( $count, $this->ids( $this->html( array( 'status' => $status ) ) ), $status );
+		}
+		$this->assertCount( 12, $this->ids( $this->html() ) );
+	}
+
+	public function test_the_form_filter_lists_only_that_form() {
+		$other = Entries::insert(
+			array(
+				'source'  => 'cf7',
+				'form_id' => 9,
+				'created' => gmdate( 'Y-m-d H:i:s' ),
+				'status'  => 'queued',
+				'crm'     => 'hubspot',
+				'email'   => 'zed@example.com',
+			)
+		);
+		$this->assertSame( array( $other ), $this->ids( $this->html( array( 'form' => 'cf7:9' ) ) ) );
+		$this->assertCount( 12, $this->ids( $this->html( array( 'form' => 'cf7:1' ) ) ) );
+	}
+
+	public function test_search_is_an_exact_email_and_no_payload_is_shown() {
+		$html = $this->html( array( 's' => 'ada@example.com' ) );
+		$this->assertSame( array( $this->rows[4]['id'], $this->rows[0]['id'] ), $this->ids( $html ) );
+		$this->assertCount( 0, $this->ids( $this->html( array( 's' => 'ada@example' ) ) ) );
+		$all = $this->html();
+		$this->assertStringNotContainsString( 'payload-value-', $all );
+		$this->assertStringNotContainsString( 'your-email', $all );
+	}
+
+	public function test_states_and_details() {
+		$html = $this->html();
+		$this->assertStringContainsString( 'Waiting', $html );
+		$this->assertStringContainsString( 'Will retry at', $html );
+		$this->assertStringContainsString( 'Refused by HubSpot', $html );
+		$this->assertStringContainsString( 'Not delivered', $html );
+		$this->assertStringContainsString( 'Not sent: box not ticked', $html );
+		$this->assertStringContainsString( 'Record number: 501', $html );
+		$this->assertStringContainsString( 'Fields sent: email, firstname', $html );
+		$this->assertStringContainsString( 'Sent (already in HubSpot, left unchanged)', $html );
+		$this->assertStringContainsString( 'Invalid property', $html );
+		$this->assertStringContainsString( 'Resend all failed (3)', $html );
+		$this->assertStringContainsString( 'Delete all failed (3)', $html );
+	}
+
+	public function test_skipped_rows_show_a_dash_for_the_email() {
+		$html = $this->html( array( 'status' => 'skipped' ) );
+		$this->assertSame( 2, substr_count( $html, '>—</td>' ) );
+	}
+
+	public function test_the_three_states() {
+		$none = $this->html( array( 's' => 'nobody@example.com' ) );
+		$this->assertStringContainsString( 'No entries match.', $none );
+		$this->assertStringContainsString( 'Clear filters', $none );
+
+		$filter = static fn( $sql ) => str_contains( $sql, 'ORDER BY created DESC' ) ? 'SELECT nothing FROM missing_table' : $sql;
+		add_filter( 'query', $filter );
+		$error  = $this->html();
+		remove_filter( 'query', $filter );
+		$this->assertStringContainsString( 'The entries could not be loaded:', $error );
+
+		Entries::delete_all();
+		$this->assertStringContainsString( 'No entries yet. Entries appear here when a mapped form is submitted.', $this->html() );
+	}
+
+	public function test_without_a_connection_delete_is_offered_and_resend_is_not() {
+		$html = $this->html( array(), false );
+		$this->assertStringContainsString( 'Delete', $html );
+		$this->assertStringNotContainsString( '/entries/resend', $html );
+		$this->assertStringNotContainsString( 'value="resend"', $html );
+		$this->assertStringContainsString( 'value="delete"', $html );
+	}
+
+	public function test_the_tab_stays_within_twelve_queries_of_ours() {
+		global $wpdb;
+		if ( ! defined( 'SAVEQUERIES' ) ) {
+			define( 'SAVEQUERIES', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress's own constant.
+		}
+		if ( ! SAVEQUERIES ) {
+			$this->markTestSkipped( 'SAVEQUERIES is defined false.' );
+		}
+		$_GET['tab'] = 'entries';
+		wp_cache_flush();
+		$wpdb->queries = array();
+		ob_start();
+		Screen::render();
+		ob_end_clean();
+		$ours = array_filter(
+			$wpdb->queries,
+			static fn( $query ) => 1 === preg_match( '/Performant\\\\FormsToCrm\\\\(?!Tests\\\\)/', (string) $query[2] )
+		);
+		$this->assertLessThanOrEqual( 12, count( $ours ) );
+	}
+}

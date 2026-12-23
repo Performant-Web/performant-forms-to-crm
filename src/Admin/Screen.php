@@ -79,9 +79,12 @@ final class Screen {
 		if ( $empty ) {
 			self::hubspot_choice( false );
 		} else {
-			$tab = self::tab();
-			self::tabs( $tab );
-			if ( 'forms' === $tab ) {
+			$has_entries = array_sum( Entries::count_by_status() ) > 0;
+			$tab         = self::tab( null !== $connection, $has_entries );
+			self::tabs( $tab, null !== $connection || $has_entries );
+			if ( 'entries' === $tab ) {
+				EntriesTable::render( self::entries_query(), null !== $connection );
+			} elseif ( 'forms' === $tab ) {
 				FormsTab::render( null, self::query( 'edit' ) );
 			} else {
 				null === $connection ? self::hubspot_choice( false ) : self::connected( $connection );
@@ -102,9 +105,10 @@ final class Screen {
 		}
 		if ( isset( $header['action'] ) ) {
 			printf(
-				' <button type="button" class="button" data-perfcrm-action="%s" data-perfcrm-method="%s">%s</button>',
+				' <button type="button" class="button" data-perfcrm-action="%s" data-perfcrm-method="%s" data-perfcrm-body="%s">%s</button>',
 				esc_attr( $header['action']['route'] ),
 				esc_attr( $header['action']['method'] ),
+				esc_attr( (string) wp_json_encode( (object) ( $header['action']['body'] ?? array() ) ) ),
 				esc_html( $header['action']['label'] )
 			);
 		}
@@ -112,10 +116,33 @@ final class Screen {
 	}
 
 	/**
-	 * The tab asked for: forms or connection (the Entries tab comes with its issue).
+	 * The tab asked for. Entries is the default once connected; it shows while not connected only when entries are kept.
+	 *
+	 * @param bool $connected   Whether a CRM is connected.
+	 * @param bool $has_entries Whether any entry is kept.
 	 */
-	private static function tab(): string {
-		return 'forms' === self::query( 'tab' ) ? 'forms' : 'connection';
+	private static function tab( bool $connected, bool $has_entries ): string {
+		$asked = self::query( 'tab' );
+		if ( 'entries' === $asked && ( $connected || $has_entries ) ) {
+			return 'entries';
+		}
+		if ( 'forms' === $asked ) {
+			return 'forms';
+		}
+		return '' === $asked && $connected ? 'entries' : 'connection';
+	}
+
+	/**
+	 * The Entries tab's filters and page, from the URL.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function entries_query(): array {
+		$query = array();
+		foreach ( array( 'status', 'form', 's', 'paged' ) as $name ) {
+			$query[ $name ] = self::query( $name );
+		}
+		return $query;
 	}
 
 	/**
@@ -129,12 +156,13 @@ final class Screen {
 	}
 
 	/**
-	 * The tabs: Forms, then Connection.
+	 * The tabs: Entries (when it shows), Forms, Connection.
 	 *
 	 * @param string $current The current tab.
+	 * @param bool   $entries Whether the Entries tab shows.
 	 */
-	private static function tabs( string $current ): void {
-		$tabs = array(
+	private static function tabs( string $current, bool $entries ): void {
+		$tabs = ( $entries ? array( 'entries' => __( 'Entries', 'performant-forms-to-crm' ) ) : array() ) + array(
 			'forms'      => __( 'Forms', 'performant-forms-to-crm' ),
 			'connection' => __( 'Connection', 'performant-forms-to-crm' ),
 		);

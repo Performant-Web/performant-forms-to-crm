@@ -335,6 +335,87 @@ final class Entries {
 	}
 
 	/**
+	 * The WHERE clause and its values for the Entries tab's filters.
+	 *
+	 * @param array{status?: string, form?: string, s?: string} $filters `status` (a status or `undelivered`), `form` (`<source>:<id>`), `s` (an email address).
+	 * @return array{0: string, 1: array<int, string|int>}
+	 */
+	private static function where( array $filters ): array {
+		$clauses = array();
+		$values  = array();
+		$status  = (string) ( $filters['status'] ?? '' );
+		if ( 'undelivered' === $status ) {
+			$clauses[] = "status IN ('queued','retry','failed')";
+		} elseif ( in_array( $status, array( 'queued', 'retry', 'sent', 'failed', 'skipped' ), true ) ) {
+			$clauses[] = 'status = %s';
+			$values[]  = $status;
+		}
+		$form = explode( ':', (string) ( $filters['form'] ?? '' ) );
+		if ( 2 === count( $form ) && '' !== $form[0] ) {
+			$clauses[] = 'source = %s AND form_id = %d';
+			$values[]  = $form[0];
+			$values[]  = (int) $form[1];
+		}
+		$email = trim( (string) ( $filters['s'] ?? '' ) );
+		if ( '' !== $email ) {
+			$clauses[] = 'email = %s';
+			$values[]  = $email;
+		}
+		return array( array() === $clauses ? '1=1' : implode( ' AND ', $clauses ), $values );
+	}
+
+	/**
+	 * One page of the Entries tab, newest first. Never selects `payload`. A failed read returns an empty list and leaves `$wpdb->last_error` set.
+	 *
+	 * @param array{status?: string, form?: string, s?: string} $filters  The filters.
+	 * @param int                                               $page     Page, from 1.
+	 * @param int                                               $per_page Rows a page.
+	 * @return array<int, array<string, string|null>>
+	 */
+	public static function list( array $filters, int $page, int $per_page ): array {
+		global $wpdb;
+		$table                 = self::table();
+		list( $where, $values) = self::where( $filters );
+		$values[]              = max( 1, $per_page );
+		$values[]              = max( 0, $page - 1 ) * max( 1, $per_page );
+		$sql                   = "SELECT id, source, form_id, created, status, reason, attempts, next_try, crm, crm_id, crm_new, fields, last_code, last_error, email FROM {$table} WHERE {$where} ORDER BY created DESC, id DESC LIMIT %d OFFSET %d";
+		$rows                  = self::quietly( fn() => $wpdb->get_results( $wpdb->prepare( $sql, $values ), ARRAY_A ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholders are built in where().
+		return is_array( $rows ) ? $rows : array();
+	}
+
+	/**
+	 * Rows matching the Entries tab's filters.
+	 *
+	 * @param array{status?: string, form?: string, s?: string} $filters The filters.
+	 */
+	public static function count( array $filters ): int {
+		global $wpdb;
+		$table                 = self::table();
+		list( $where, $values) = self::where( $filters );
+		$sql                   = "SELECT COUNT(*) FROM {$table} WHERE {$where}";
+		$sql                   = array() === $values ? $sql : $wpdb->prepare( $sql, $values ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholders are built in where().
+		return (int) self::quietly( fn() => $wpdb->get_var( $sql ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared above.
+	}
+
+	/**
+	 * The forms that have rows (the form filter's choices).
+	 *
+	 * @return array<int, array{source: string, form_id: int}>
+	 */
+	public static function forms_with_rows(): array {
+		global $wpdb;
+		$table = self::table();
+		$rows  = self::quietly( fn() => $wpdb->get_results( "SELECT DISTINCT source, form_id FROM {$table} ORDER BY source, form_id", ARRAY_A ) );
+		return array_map(
+			static fn( array $row ): array => array(
+				'source'  => (string) $row['source'],
+				'form_id' => (int) $row['form_id'],
+			),
+			is_array( $rows ) ? $rows : array()
+		);
+	}
+
+	/**
 	 * Run a read with database errors kept quiet: a missing table reads as empty (the status header reports it).
 	 *
 	 * @param callable(): mixed $read The read.
