@@ -7,6 +7,9 @@
 
 namespace Performant\FormsToCrm;
 
+use Performant\FormsToCrm\Core\Clock;
+use Performant\FormsToCrm\Core\Jobs;
+use Performant\FormsToCrm\Jobs\SendJob;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -61,6 +64,15 @@ final class Rest {
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
 				'callback'            => array( self::class, 'refresh_fields' ),
+				'permission_callback' => array( self::class, 'allowed' ),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
+			'/send',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( self::class, 'send' ),
 				'permission_callback' => array( self::class, 'allowed' ),
 			)
 		);
@@ -130,6 +142,41 @@ final class Rest {
 	public static function refresh_fields() {
 		$result = Connection::refresh_fields();
 		return is_wp_error( $result ) ? $result : new WP_REST_Response( $result, 200 );
+	}
+
+	/**
+	 * `POST /send`: one batch of due entries in this request, under the job's lock ("Send now", F4).
+	 *
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function send() {
+		if ( ! Connection::is_connected() ) {
+			return new WP_Error( 'perfcrm_not_connected', __( 'No CRM is connected.', 'performant-forms-to-crm' ), array( 'status' => 409 ) );
+		}
+		if ( null !== SendJob::paused_until() ) {
+			return new WP_Error( 'perfcrm_paused', __( 'Sending is paused because the CRM asked us to slow down. It resumes by itself.', 'performant-forms-to-crm' ), array( 'status' => 409 ) );
+		}
+		SendJob::reset_tried();
+		$next  = Jobs::run_now( SendJob::NAME, 0 );
+		$tried = SendJob::tried();
+		if ( null === $tried ) {
+			return new WP_REST_Response(
+				array(
+					'tried'   => 0,
+					'message' => __( 'A run is already in progress', 'performant-forms-to-crm' ),
+				),
+				200
+			);
+		}
+		return new WP_REST_Response(
+			array(
+				'tried'    => $tried,
+				/* translators: %d: number of entries. */
+				'message'  => sprintf( _n( '%d entry tried.', '%d entries tried.', $tried, 'performant-forms-to-crm' ), $tried ),
+				'next_run' => null === $next ? null : Clock::mysql( $next ),
+			),
+			200
+		);
 	}
 
 	/**

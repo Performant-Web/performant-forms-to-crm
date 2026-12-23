@@ -11,13 +11,25 @@ use Performant\FormsToCrm\Core\Http;
 use WP_Error;
 
 /**
- * HubSpot's connect call and field list. The host is fixed: no filter or setting changes it (§9).
+ * HubSpot's connect call, field list and contact send. The host is fixed: no filter or setting changes it (§9).
  */
 final class HubSpot implements Client {
 
 	const HOST       = 'api.hubapi.com';
 	const PROPERTIES = 'https://api.hubapi.com/crm/v3/properties/contacts';
 	const NAME       = 'hubspot';
+	const CONTACTS   = 'https://api.hubapi.com/crm/v3/objects/contacts';
+	const UPSERT     = 'https://api.hubapi.com/crm/v3/objects/contacts/batch/upsert';
+
+	/**
+	 * Answers that hold the entry untouched: the connection breaks or sending pauses (F4).
+	 */
+	const HELD = array(
+		401 => 'token',
+		403 => 'scope',
+		429 => 'pause',
+		477 => 'migration',
+	);
 
 	/**
 	 * The CRM's name as the owner sees it.
@@ -50,6 +62,115 @@ final class HubSpot implements Client {
 			return $this->error( 200, __( 'an unreadable answer', 'performant-forms-to-crm' ) );
 		}
 		return Fields::from_hubspot( $body['results'] );
+	}
+
+	/**
+	 * Create the contact (`keep`) or upsert it by email (`update`), and sort the answer by F4's HubSpot table.
+	 *
+	 * @param string                $token      The private app's access token.
+	 * @param string                $email      The entry's email address.
+	 * @param array<string, string> $properties Property name => text, `email` included.
+	 * @param string                $existing   `keep` or `update`.
+	 * @return array{outcome:string, code:int, crm_id:?string, crm_new:?int, message:string}
+	 */
+	public function send( string $token, string $email, array $properties, string $existing ): array {
+		$upsert = 'update' === $existing;
+		$body   = $upsert
+			? array(
+				'inputs' => array(
+					array(
+						'id'         => $email,
+						'idProperty' => 'email',
+						'properties' => (object) $properties,
+					),
+				),
+			)
+			: array( 'properties' => (object) $properties );
+
+		$response = Http::request(
+			'POST',
+			$upsert ? self::UPSERT : self::CONTACTS,
+			array(
+				'headers' => array(
+					'Authorization' => 'Bearer ' . $token,
+					'Content-Type'  => 'application/json',
+				),
+				'body'    => (string) wp_json_encode( $body ),
+			)
+		);
+		if ( is_wp_error( $response ) ) {
+			return self::answer( 'temporary', 0, $response->get_error_message() );
+		}
+		return self::sort( $response['code'], json_decode( $response['body'], true ), $upsert );
+	}
+
+	/**
+	 * F4's HubSpot table, and "the answers in neither table" (temporary).
+	 *
+	 * @param int   $code   The HTTP status.
+	 * @param mixed $body   The decoded answer.
+	 * @param bool  $upsert Whether the request was the batch upsert.
+	 * @return array{outcome:string, code:int, crm_id:?string, crm_new:?int, message:string}
+	 */
+	private static function sort( int $code, $body, bool $upsert ): array {
+		$body = is_array( $body ) ? $body : array();
+		if ( isset( self::HELD[ $code ] ) ) {
+			return self::answer( self::HELD[ $code ], $code, '' );
+		}
+		if ( 409 === $code && ! $upsert ) {
+			return self::answer( 'matched', $code, '' );
+		}
+		if ( 207 === $code && $upsert ) {
+			$errors = isset( $body['errors'] ) && is_array( $body['errors'] ) ? $body['errors'] : array();
+			$first  = isset( $errors[0] ) && is_array( $errors[0] ) ? $errors[0] : array();
+			return self::answer( 'rejected', $code, self::message( $first, $code ) );
+		}
+		if ( 200 === $code || 201 === $code ) {
+			$record = $upsert ? ( $body['results'][0] ?? null ) : $body;
+			$id     = is_array( $record ) && isset( $record['id'] ) && is_scalar( $record['id'] ) ? (string) $record['id'] : '';
+			if ( '' !== $id ) {
+				$answer            = self::answer( 'sent', $code, '' );
+				$answer['crm_id']  = $id;
+				$answer['crm_new'] = $upsert ? ( empty( $record['new'] ) ? 0 : 1 ) : 1;
+				return $answer;
+			}
+		}
+		if ( $code >= 400 && $code < 500 && 423 !== $code ) {
+			return self::answer( 'rejected', $code, self::message( $body, $code ) );
+		}
+		return self::answer( 'temporary', $code, (string) $code );
+	}
+
+	/**
+	 * The answer's `message`, or the status when it has none.
+	 *
+	 * @param array<mixed> $body The decoded answer, or one of its errors.
+	 * @param int          $code The HTTP status.
+	 */
+	private static function message( array $body, int $code ): string {
+		if ( isset( $body['message'] ) && is_scalar( $body['message'] ) && '' !== (string) $body['message'] ) {
+			return (string) $body['message'];
+		}
+		/* translators: %d: an HTTP status code. */
+		return sprintf( __( 'HubSpot answered %d.', 'performant-forms-to-crm' ), $code );
+	}
+
+	/**
+	 * One sorted answer.
+	 *
+	 * @param string $outcome What the answer means for the entry.
+	 * @param int    $code    The HTTP status, 0 for none.
+	 * @param string $message The CRM's message, for a refusal.
+	 * @return array{outcome:string, code:int, crm_id:?string, crm_new:?int, message:string}
+	 */
+	private static function answer( string $outcome, int $code, string $message ): array {
+		return array(
+			'outcome' => $outcome,
+			'code'    => $code,
+			'crm_id'  => null,
+			'crm_new' => null,
+			'message' => $message,
+		);
 	}
 
 	/**
