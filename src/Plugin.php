@@ -40,6 +40,7 @@ final class Plugin {
 				'time_limit' => 20,
 			)
 		);
+		Forms::listen( array( Capture::class, 'submission' ) );
 
 		/**
 		 * Fires once the plugin has booted.
