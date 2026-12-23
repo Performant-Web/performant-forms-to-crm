@@ -226,6 +226,18 @@ final class Entries {
 	}
 
 	/**
+	 * The CRM of one undelivered row made for another CRM (F1's switch message), or null.
+	 *
+	 * @param string $other_than_crm The CRM being connected.
+	 */
+	public static function undelivered_crm( string $other_than_crm ): ?string {
+		global $wpdb;
+		$table = self::table();
+		$crm   = self::quietly( fn() => $wpdb->get_var( $wpdb->prepare( "SELECT crm FROM {$table} WHERE status IN ('queued','retry','failed') AND crm <> %s ORDER BY id LIMIT 1", $other_than_crm ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name is ours.
+		return null === $crm ? null : (string) $crm;
+	}
+
+	/**
 	 * Run a read with database errors kept quiet: a missing table reads as empty (the status header reports it).
 	 *
 	 * @param callable(): mixed $read The read.
