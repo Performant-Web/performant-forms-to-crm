@@ -462,8 +462,8 @@ Indexes: `(status, next_try)` for the job and the status header's counts; `(crea
 | `GET /forms/<source>/<form_id>/fields` | one form's fields for the editor | 404 when the plugin is inactive or the form is missing |
 | `POST /mappings` (one mapping) | creates or replaces it | 400 with the field; 409 not connected |
 | `DELETE /mappings/<source>/<form_id>` | deletes it; its undelivered entries become `failed` / `rejected` at their next try | 404 when none |
-| `POST /entries/resend` (`ids`, or `failed: true`) | F5 Resend; answers the ids resent and the ids refused (both empty for `failed: true` with no `failed` row) | 400 when ids were given and none can be resent; 409 not connected |
-| `POST /entries/delete` (`ids`, or `failed: true`) | deletes rows | 400 when `ids` is empty and `failed` is not true |
+| `POST /entries/resend` (`ids`: 1 to 50, or `failed: true`) | F5 Resend; answers the ids resent and the ids refused (both empty for `failed: true` with no `failed` row) and wakes the send job; a `broken` connection is allowed (the rows wait) | 400 `perfcrm_bad_ids` when `ids` is missing, empty, over 50 or not positive integers and `failed` is not true; 400 `perfcrm_nothing_to_resend`, changing nothing, when ids were given and none can be resent; 409 `perfcrm_not_connected` |
+| `POST /entries/delete` (`ids`: 1 to 50, or `failed: true`) | deletes those rows whatever their status, or every `failed` row 500 at a time; ids that don't exist are ignored; allowed while not connected | 400 `perfcrm_bad_ids` when `ids` is empty or invalid and `failed` is not true |
 | `POST /send` | runs one batch now | 409 not connected, `broken` or paused |
 | `POST /settings` (retention, alert, keep settings, dismiss `dropped`) | saves | 400 with the field |
 | `GET /status` | the status header, counts by status, the job's state | — |

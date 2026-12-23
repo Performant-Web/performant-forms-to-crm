@@ -14,6 +14,8 @@ import { setPluginStatus } from '../utils/main-flow';
 const REST: string[] = [ '/performant-crm/v1', '/performant-crm/v1/connection', '/performant-crm/v1/fields/refresh',
 	'/performant-crm/v1/status',
 	'/performant-crm/v1/send',
+	'/performant-crm/v1/entries/resend',
+	'/performant-crm/v1/entries/delete',
 	'/performant-crm/v1/mappings',
 	'/performant-crm/v1/mappings/(?P<source>[a-z0-9_-]+)/(?P<form_id>\\d+)',
 	'/performant-crm/v1/forms/(?P<source>[a-z0-9_-]+)/(?P<form_id>\\d+)/fields',
@@ -27,6 +29,8 @@ const CALLS: { method: 'POST' | 'DELETE'; path: string; data?: Record< string, u
 	{ method: 'DELETE', path: '/connection' },
 	{ method: 'POST', path: '/fields/refresh' },
 	{ method: 'POST', path: '/send' },
+	{ method: 'POST', path: '/entries/resend', data: { failed: true } },
+	{ method: 'POST', path: '/entries/delete', data: { failed: true } },
 	{ method: 'POST', path: '/mappings', data: { source: 'cf7', form_id: 1, email_field: 'your-email', pairs: [] } },
 	{ method: 'DELETE', path: '/mappings/cf7/1' },
 ];
@@ -76,15 +80,15 @@ test.describe( 'Org pain suite: our entry points', () => {
 
 	test( 'REST routes refuse anonymous users', async ( { browser } ) => {
 		const context = await freshContext( browser );
-		expect( await callAll( context.request, null ) ).toEqual( [ 401, 401, 401, 401, 401, 401 ] );
+		expect( await callAll( context.request, null ) ).toEqual( [ 401, 401, 401, 401, 401, 401, 401, 401 ] );
 		await context.close();
 		expect( connectionStored() ).toBe( false );
 	} );
 
 	test( 'REST routes refuse the administrator without a valid nonce', async ( { page } ) => {
 		// Without a nonce, WordPress treats the cookie as no login at all.
-		expect( await callAll( page.request, null ) ).toEqual( [ 401, 401, 401, 401, 401, 401 ] );
-		expect( await callAll( page.request, 'not-a-nonce' ) ).toEqual( [ 403, 403, 403, 403, 403, 403 ] );
+		expect( await callAll( page.request, null ) ).toEqual( [ 401, 401, 401, 401, 401, 401, 401, 401 ] );
+		expect( await callAll( page.request, 'not-a-nonce' ) ).toEqual( [ 403, 403, 403, 403, 403, 403, 403, 403 ] );
 		expect( connectionStored() ).toBe( false );
 	} );
 
@@ -97,7 +101,7 @@ test.describe( 'Org pain suite: our entry points', () => {
 			const probe = await page.request.get( '/wp-admin/admin-ajax.php?action=e2e_security_probe&nonce_for=wp_rest' );
 			const { nonce } = ( await probe.json() ) as Probe;
 			expect( nonce ).not.toBe( '' );
-			expect( await callAll( page.request, nonce ) ).toEqual( [ 403, 403, 403, 403, 403, 403 ] );
+			expect( await callAll( page.request, nonce ) ).toEqual( [ 403, 403, 403, 403, 403, 403, 403, 403 ] );
 			expect( connectionStored() ).toBe( false );
 		} finally {
 			await context.close();
