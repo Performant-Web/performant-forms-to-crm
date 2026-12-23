@@ -3,7 +3,7 @@ import { testsCli, wpCli } from './utils/debug-log';
 
 // SPEC F1 and F7: the screen's shell, the Connection tab for HubSpot and the status header, against the CRM lab
 // (tests/e2e/fixtures/crm-lab.php, loaded from mu-plugins for this spec only; the token never reaches HubSpot).
-const SCREEN = '/wp-admin/tools.php?page=performant-forms-to-crm';
+const SCREEN = '/wp-admin/tools.php?page=performant-forms-to-crm&tab=connection';
 const TOKEN = 'pat-e2e-connect-token-xxxxxxxxxxxxxxxx';
 const EMPTY_STATE = 'Connect your CRM to start sending form entries. Nothing is stored or sent until you do.';
 const LAB = 'wp-content/mu-plugins/perfcrm-crm-lab.php';

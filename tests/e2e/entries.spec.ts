@@ -1,0 +1,72 @@
+import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { testsCli, wpCli } from './utils/debug-log';
+import { submitLoginForm } from './utils/login';
+
+// SPEC F5 and §12 entries.spec (P5): the Entries tab on the 12-entry fixture, HubSpot connected through the CRM lab.
+const SCREEN = '/wp-admin/tools.php?page=performant-forms-to-crm';
+const TOKEN = 'pat-e2e-entries-token-xxxxxxxxxxxxxxxx';
+const LAB = 'wp-content/mu-plugins/perfcrm-crm-lab.php';
+const FIXTURE = 'wp-content/plugins/performant-forms-to-crm/tests/fixtures/entries.php';
+
+
+test.describe( 'Entries tab (F5)', () => {
+	test.beforeAll( () => {
+		testsCli(
+			`mkdir -p wp-content/mu-plugins && printf '%s\\n' '<?php' "require WP_PLUGIN_DIR . '/performant-forms-to-crm/tests/e2e/fixtures/crm-lab.php';" > ${ LAB }`
+		);
+	} );
+
+	test.afterAll( () => {
+		testsCli( `rm -f ${ LAB } wp-content/perfcrm-lab.json wp-content/perfcrm-lab-requests.jsonl` );
+		wpCli( 'option delete perfcrm_connection perfcrm_token perfcrm_fields perfcrm_mappings perfcrm_state' );
+		wpCli( 'eval \'Performant\\FormsToCrm\\Entries::delete_all();\'' );
+	} );
+
+	test.beforeEach( () => {
+		wpCli( 'option delete perfcrm_connection perfcrm_token perfcrm_fields perfcrm_mappings perfcrm_state' );
+		wpCli( 'eval \'Performant\\FormsToCrm\\Entries::delete_all();\'' );
+		testsCli( `printf '%s' '{"queue":["properties-200"]}' > wp-content/perfcrm-lab.json` );
+	} );
+
+	async function connect( page: import( '@playwright/test' ).Page ): Promise< void > {
+		await page.goto( SCREEN + '&tab=connection' );
+		await page.getByLabel( 'HubSpot access token' ).fill( TOKEN );
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.' );
+		wpCli( `eval-file ${ FIXTURE }` );
+	}
+
+	test( 'lists, filters, resends and deletes', async ( { page } ) => {
+		await connect( page );
+		await page.goto( SCREEN );
+		await expect( page.locator( '.nav-tab' ).first() ).toHaveText( 'Entries' );
+		await expect( page.locator( '.perfcrm-entries tbody tr' ) ).toHaveCount( 12 );
+
+		await page.goto( SCREEN + '&tab=entries&status=undelivered' );
+		await expect( page.locator( '.perfcrm-entries tbody tr' ) ).toHaveCount( 7 );
+
+		await page.goto( SCREEN + '&tab=entries&status=failed' );
+		const first = page.locator( '.perfcrm-entries tbody tr' ).first();
+		await first.hover();
+		await first.getByRole( 'link', { name: 'Resend' } ).click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( '1 entry will be sent again.' );
+		await page.goto( SCREEN + '&tab=entries&status=queued' );
+		await expect( page.locator( '.perfcrm-entries tbody tr', { hasText: 'Waiting' } ).first() ).toBeVisible();
+		await expect( page.locator( '.perfcrm-entries tbody tr' ) ).toHaveCount( 3 );
+
+		await page.goto( SCREEN + '&tab=entries' );
+		page.once( 'dialog', ( dialog ) => dialog.accept() );
+		await page.getByRole( 'button', { name: 'Delete all failed (2)' } ).click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( '2 entries deleted.' );
+		await page.goto( SCREEN + '&tab=entries&status=failed' );
+		await expect( page.locator( '.perfcrm-entries' ) ).toContainText( 'No entries match.' );
+	} );
+
+	test( 'a subscriber is refused', async ( { page } ) => {
+		wpCli( 'user create perfcrm-sub sub@example.com --role=subscriber --user_pass=sub-pass-123 || true' );
+		await page.context().clearCookies();
+		await submitLoginForm( page, 'perfcrm-sub', 'sub-pass-123' );
+		const response = await page.goto( SCREEN + '&tab=entries' );
+		expect( response?.status() ).toBe( 403 );
+	} );
+} );

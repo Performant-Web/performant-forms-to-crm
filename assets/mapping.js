@@ -167,6 +167,26 @@
 	}
 	editor( document.getElementById( 'perfcrm-mapping' ) );
 
+	// The Entries tab's bulk actions: the ticked rows go to the chosen action's route.
+	document.addEventListener( 'click', function ( event ) {
+		var apply = event.target.closest && event.target.closest( '.perfcrm-entries .bulkactions .button.action' );
+		if ( ! apply ) {
+			return;
+		}
+		event.preventDefault();
+		var action = apply.parentNode.querySelector( 'select' ).value;
+		var ids = [];
+		document.querySelectorAll( '.perfcrm-entries tbody input[name="ids[]"]:checked' ).forEach( function ( box ) {
+			ids.push( parseInt( box.value, 10 ) );
+		} );
+		if ( ( 'resend' !== action && 'delete' !== action ) || ! ids.length ) {
+			return;
+		}
+		var detached = document.createElement( 'button' );
+		detached.setAttribute( 'data-perfcrm-action', '/entries/' + action );
+		run( detached, { ids: ids } );
+	} );
+
 	document.addEventListener( 'click', function ( event ) {
 		var button = event.target.closest && event.target.closest( '[data-perfcrm-action]' );
 		if ( ! button ) {

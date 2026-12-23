@@ -173,6 +173,16 @@ class StatusTest extends WP_UnitTestCase {
 			array(
 				'colour' => 'red',
 				'text'   => '2 entries could not be delivered.',
+				'link'   => array(
+					'url'   => admin_url( 'tools.php?page=performant-forms-to-crm&tab=entries&status=failed' ),
+					'label' => 'See them',
+				),
+				'action' => array(
+					'label'  => 'Resend all failed',
+					'route'  => '/entries/resend',
+					'method' => 'POST',
+					'body'   => array( 'failed' => true ),
+				),
 			),
 			Status::header()
 		);

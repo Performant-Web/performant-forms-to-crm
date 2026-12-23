@@ -137,7 +137,18 @@ final class Status {
 		$failed = $counts['failed'] ?? 0;
 		if ( $failed > 0 ) {
 			/* translators: %d: number of entries. */
-			return self::line( 'red', sprintf( _n( '%d entry could not be delivered.', '%d entries could not be delivered.', $failed, 'performant-forms-to-crm' ), $failed ) );
+			$line           = self::line( 'red', sprintf( _n( '%d entry could not be delivered.', '%d entries could not be delivered.', $failed, 'performant-forms-to-crm' ), $failed ) );
+			$line['link']   = array(
+				'url'   => add_query_arg( 'status', 'failed', self::screen_url( 'entries' ) ),
+				'label' => __( 'See them', 'performant-forms-to-crm' ),
+			);
+			$line['action'] = array(
+				'label'  => __( 'Resend all failed', 'performant-forms-to-crm' ),
+				'route'  => '/entries/resend',
+				'method' => 'POST',
+				'body'   => array( 'failed' => true ),
+			);
+			return $line;
 		}
 		$paused = SendJob::paused_until();
 		if ( null !== $paused ) {

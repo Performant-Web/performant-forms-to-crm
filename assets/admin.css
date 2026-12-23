@@ -26,3 +26,5 @@
 .perfcrm-pair { margin: 6px 0; }
 .perfcrm-gone, .perfcrm-error, .perfcrm-attention { color: #b32d2e; }
 .perfcrm [data-perfcrm-error][hidden], .perfcrm [data-perfcrm-max][hidden] { display: none; }
+.perfcrm-entries details summary { cursor: pointer; }
+.perfcrm-entries .column-attempts { width: 5em; }
