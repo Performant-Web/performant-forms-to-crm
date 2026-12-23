@@ -7,6 +7,7 @@
 
 namespace Performant\FormsToCrm\Tests;
 
+use Performant\FormsToCrm\Connection;
 use Performant\FormsToCrm\Core\Clock;
 use Performant\FormsToCrm\Core\Jobs;
 use Performant\FormsToCrm\Entries;
@@ -272,5 +273,54 @@ class SendJobTest extends WP_UnitTestCase {
 		$subjects = $this->alert_subjects( fn() => $this->send_now() );
 		$this->assertCount( 1, $subjects );
 		$this->assertStringEndsWith( 'the connection to HubSpot needs attention', $subjects[0] );
+	}
+
+	public function test_the_same_person_twice_in_a_second_makes_two_rows_and_the_second_is_matched(): void {
+		$first  = $this->queue();
+		$second = $this->queue();
+		$this->answers( 'create-201', 'create-409' );
+		$this->run_job();
+		$this->assertCount( 2, $this->requests() );
+		$this->assertSame( array( 'sent/1', 'sent/1' ), $this->rows( array( $first, $second ) ) );
+		$this->assertNull( Entries::get( $first )['reason'] );
+		$this->assertSame( 'matched', Entries::get( $second )['reason'] );
+	}
+
+	public function test_the_same_person_twice_in_a_second_with_update_makes_the_second_an_update(): void {
+		$this->map( 'update' );
+		$first  = $this->queue();
+		$second = $this->queue();
+		$this->answers( 'upsert-200-created', 'upsert-200-updated' );
+		$this->run_job();
+		$this->assertCount( 2, $this->requests() );
+		$this->assertSame( array( 'sent/1', 'sent/1' ), $this->rows( array( $first, $second ) ) );
+		$this->assertSame( '1', (string) Entries::get( $first )['crm_new'] );
+		$this->assertSame( '0', (string) Entries::get( $second )['crm_new'] );
+	}
+
+	/**
+	 * The form plugin's own state is never read by the send: the mapping (form 1) names no form in the form plugin
+	 * here. The plugin cannot be made inactive in-process, so this is the closest proxy (see the PR).
+	 */
+	public function test_queued_entries_still_send_when_the_form_plugin_has_no_such_form(): void {
+		$ids = $this->queue_many( 2 );
+		$this->run_job();
+		$this->assertCount( 2, $this->requests() );
+		$this->assertSame( array( 'sent/1', 'sent/1' ), $this->rows( $ids ) );
+	}
+
+	public function test_a_disconnect_mid_batch_stops_the_rest_of_the_batch(): void {
+		$ids = $this->queue_many( 3 );
+		$this->answers( 'create-201', 'create-201', 'create-201' );
+		$disconnect = static function (): void {
+			Connection::disconnect();
+		};
+		add_action( 'perfcrm_entry_sent', $disconnect );
+		$next = $this->run_job();
+		remove_action( 'perfcrm_entry_sent', $disconnect );
+		$this->assertCount( 1, $this->requests() );
+		$this->assertSame( array( 'sent/1', 'queued/0', 'queued/0' ), $this->rows( $ids ) );
+		$this->assertNull( $next );
+		$this->assertNull( Jobs::next_run( SendJob::NAME ) );
 	}
 }
