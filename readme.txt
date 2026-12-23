@@ -30,10 +30,24 @@ HubSpot's [terms of service](https://legal.hubspot.com/terms-of-service) and [pr
 
 The text the plugin suggests for your privacy policy (Settings → Privacy) links to the connected CRM's privacy policy, or, before you connect, to both [HubSpot's](https://legal.hubspot.com/privacy-policy) and [Pipedrive's privacy policy](https://www.pipedrive.com/en/privacy). These are links only: the plugin sends nothing there.
 
+== Frequently Asked Questions ==
+
+= Is there a WP-CLI command? =
+
+Yes. A person at the shell counts as the owner.
+
+* `wp performant-crm status` shows the status line, the connection and the number of entries by status.
+* `wp performant-crm list [--status=<status>] [--format=table|json|csv]` lists entries, newest first (id, created, source, form_id, status, reason, attempts, crm_id, last_code). It never shows email addresses or field values.
+* `wp performant-crm send` sends what is due, batch after batch, and prints how many were sent, failed and are waiting.
+* `wp performant-crm resend <id>...` or `wp performant-crm resend --failed` sends entries again.
+
+The exit code is 0 when it worked, 1 when the site cannot do it (no CRM connected, a broken connection, another send running) and 2 for a wrong argument.
+
 == Changelog ==
 
 = 0.1.0 =
 * In development.
+* WP-CLI: `wp performant-crm status`, `list`, `send` and `resend`, with exit codes 0, 1 and 2.
 * Activation creates the entries table; uninstall removes the table, the options and the scheduled jobs on every site ("Keep settings" keeps the mappings and the settings).
 * Connect HubSpot with your private app's access token: one request loads the contact fields; Disconnect keeps mappings and entries; switching CRM asks first. REST routes `performant-crm/v1/connection` and `/fields/refresh`.
 * Contact Form 7: each accepted submission of a mapped form is stored as an entry waiting to be sent, during the submission and without contacting the CRM; an unticked consent box, an invalid email address or the `perfcrm_should_send` filter store a skipped entry without the address or the values. A failure of ours never changes the form's own result.
