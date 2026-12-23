@@ -9,6 +9,7 @@ namespace Performant\FormsToCrm;
 
 use Performant\FormsToCrm\Core\Jobs;
 use Performant\FormsToCrm\Jobs\CleanupJob;
+use Performant\FormsToCrm\Jobs\SendJob;
 
 /**
  * Wires the components together on plugins_loaded. Components are added as they're built (SPEC §9, ROADMAP).
@@ -38,6 +39,13 @@ final class Plugin {
 			array(
 				'callback'   => array( CleanupJob::class, 'batch' ),
 				'time_limit' => 20,
+			)
+		);
+		Jobs::register(
+			SendJob::NAME,
+			array(
+				'callback'   => array( SendJob::class, 'batch' ),
+				'time_limit' => SendJob::TIME_LIMIT,
 			)
 		);
 		Forms::listen( array( Capture::class, 'submission' ) );
