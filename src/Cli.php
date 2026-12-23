@@ -92,8 +92,9 @@ final class Cli {
 	 * @return array{0: int, 1: string[], 2: array<int, array<string, mixed>>}
 	 */
 	public static function status_result(): array {
-		if ( ! Entries::table_exists() ) {
-			return self::table_missing();
+		$broken = self::install();
+		if ( null !== $broken ) {
+			return $broken;
 		}
 		$header     = Status::header();
 		$lines      = array( $header['colour'] . ': ' . $header['text'] );
@@ -132,8 +133,9 @@ final class Cli {
 		if ( ! in_array( $format, self::FORMATS, true ) ) {
 			return array( 2, array( "Unknown --format: {$format}. Use table, json or csv." ), array() );
 		}
-		if ( ! Entries::table_exists() ) {
-			return self::table_missing();
+		$broken = self::install();
+		if ( null !== $broken ) {
+			return $broken;
 		}
 		$rows = array();
 		foreach ( Entries::list( null === $status ? array() : array( 'status' => $status ), 1, Entries::MAX_ENTRIES ) as $row ) {
@@ -150,15 +152,16 @@ final class Cli {
 	 * @return array{0: int, 1: string[], 2: array<int, array<string, mixed>>}
 	 */
 	public static function send_result( int $lock_wait = 30 ): array {
+		$broken = self::install();
+		if ( null !== $broken ) {
+			return $broken;
+		}
 		$connection = Connection::get();
 		if ( null === $connection ) {
 			return array( 1, array( 'No CRM is connected.' ), array() );
 		}
 		if ( 'broken' === ( $connection['state'] ?? '' ) ) {
 			return array( 1, array( 'The connection to ' . ( $connection['crm'] ?? '' ) . ' needs attention: ' . ( $connection['reason'] ?? '' ) . '. Connect again on Tools → Forms to CRM.' ), array() );
-		}
-		if ( ! Entries::table_exists() ) {
-			return self::table_missing();
 		}
 		$before = Entries::count_by_status();
 		for ( $run = 0; $run < self::MAX_RUNS; $run++ ) {
@@ -193,11 +196,12 @@ final class Cli {
 			}
 			$clean[] = (int) $id;
 		}
+		$broken = self::install();
+		if ( null !== $broken ) {
+			return $broken;
+		}
 		if ( null === Connection::get() ) {
 			return array( 1, array( 'No CRM is connected.' ), array() );
-		}
-		if ( ! Entries::table_exists() ) {
-			return self::table_missing();
 		}
 		$result = $failed ? Entries::resend_failed() : Entries::resend( $clean );
 		if ( $failed && array() === $result['resent'] ) {
@@ -230,14 +234,16 @@ final class Cli {
 	}
 
 	/**
-	 * The exit-1 answer for a missing table.
+	 * Create the current site's table if it is missing (SPEC §11), as the screen's status header does.
 	 *
-	 * @return array{0: int, 1: string[], 2: array<int, array<string, mixed>>}
+	 * @return array{0: int, 1: string[], 2: array<int, array<string, mixed>>}|null The exit-1 answer, or null when the table is there.
 	 */
-	private static function table_missing(): array {
+	private static function install(): ?array {
 		$error = Lifecycle::ensure_installed();
-		$why   = is_wp_error( $error ) ? $error->get_error_message() : 'the table is missing';
-		return array( 1, array( "The plugin's table could not be created: {$why}" ), array() );
+		if ( ! is_wp_error( $error ) ) {
+			return null;
+		}
+		return array( 1, array( "The plugin's table could not be created: " . $error->get_error_message() ), array() );
 	}
 
 	/**
