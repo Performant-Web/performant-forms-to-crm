@@ -153,6 +153,43 @@ class CliTest extends WP_UnitTestCase {
 		$this->assertCount( 7, $fresh[1] );
 	}
 
+	/**
+	 * Drop this site's table and version, as on a site from before network activation.
+	 */
+	private function forget_install(): string {
+		global $wpdb;
+		$table = Entries::table();
+		$wpdb->query( "DROP TABLE {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Our own table.
+		delete_option( 'perfcrm_db_version' );
+		return $table;
+	}
+
+	public function test_status_creates_a_missing_table_on_multisite(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only (bin/check runs the multisite pass).' );
+		}
+		$table  = $this->forget_install();
+		$result = Cli::status_result();
+		$this->assertSame( 0, $result[0] );
+		$this->assertTrue( $this->table_exists( $table ) );
+		$this->assertSame( '1', get_option( 'perfcrm_db_version' ) );
+	}
+
+	public function test_status_says_so_when_the_table_cannot_be_created_on_multisite(): void {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only (bin/check runs the multisite pass).' );
+		}
+		$table = $this->forget_install();
+		$break = static function ( $query ) use ( $table ) {
+			return 0 === strpos( ltrim( $query ), 'CREATE TABLE' ) ? str_replace( $table, 'perfcrm entries', $query ) : $query;
+		};
+		add_filter( 'query', $break );
+		$result = Cli::status_result();
+		remove_filter( 'query', $break );
+		$this->assertSame( 1, $result[0] );
+		$this->assertStringContainsString( "The plugin's table could not be created", $result[1][0] );
+	}
+
 	public function test_nothing_secret_is_printed(): void {
 		update_option( 'perfcrm_token', 'pat-na1-TESTTOKEN-0000000000', false );
 		$id = $this->queue();
