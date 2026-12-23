@@ -22,6 +22,8 @@ This plugin connects to the CRM you connect, and to nothing else. Nothing is sen
 * When you press Connect or Refresh fields: your private app's access token, in a request header, to load your contact fields. Nothing else is sent.
 * For each entry of a form you mapped, from the background job ("Send now" and Resend start the same job): the token, the contact's email address and the values of the mapped fields.
 
+The Connection tab links to HubSpot's guide to private apps (https://developers.hubspot.com/docs/apps/legacy-apps/private-apps/overview). It is a link only: your browser opens it when you click it, and the plugin sends nothing there.
+
 HubSpot's [terms of service](https://legal.hubspot.com/terms-of-service) and [privacy policy](https://legal.hubspot.com/privacy-policy).
 
 == Changelog ==
