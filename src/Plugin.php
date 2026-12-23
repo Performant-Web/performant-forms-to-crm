@@ -36,6 +36,9 @@ final class Plugin {
 		Rest::register();
 		Admin\Screen::register();
 		Privacy::register();
+		if ( is_admin() ) {
+			add_filter( 'debug_information', array( Status::class, 'debug_information' ) );
+		}
 		Jobs::register(
 			CleanupJob::NAME,
 			array(

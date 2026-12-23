@@ -46,6 +46,38 @@ final class Status {
 	}
 
 	/**
+	 * The Copy diagnostics block (F7, CORE C8).
+	 *
+	 * @param array<string, mixed>|null $header The header, when the caller has it already.
+	 * @param array<string, int>|null   $counts Entries by status, when the caller has them already.
+	 */
+	public static function diagnostics( ?array $header = null, ?array $counts = null ): string {
+		return Diagnostics::text( $header, $counts );
+	}
+
+	/**
+	 * Site Health → Info: our section, with the facts of the block that are not already there and not the log.
+	 *
+	 * @param array<string, mixed> $info Site Health's sections.
+	 * @return array<string, mixed>
+	 */
+	public static function debug_information( array $info ): array {
+		$fields = array();
+		foreach ( Diagnostics::fields() as $label => $value ) {
+			$fields[ sanitize_key( $label ) ] = array(
+				'label'   => $label,
+				'value'   => $value,
+				'private' => false,
+			);
+		}
+		$info['performant-forms-to-crm'] = array(
+			'label'  => __( 'Performant Forms to CRM', 'performant-forms-to-crm' ),
+			'fields' => $fields,
+		);
+		return $info;
+	}
+
+	/**
 	 * `GET /status`: the header, the counts by status and the send job. No token, no email address.
 	 *
 	 * @return array<string, mixed>

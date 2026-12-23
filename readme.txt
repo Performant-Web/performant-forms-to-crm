@@ -32,6 +32,10 @@ The text the plugin suggests for your privacy policy (Settings → Privacy) link
 
 == Frequently Asked Questions ==
 
+= How do I ask for help? =
+
+Paste your diagnostics from Tools → Forms to CRM (open "Diagnostics" at the foot and press Copy diagnostics). It holds versions and counts only: no token, no email address and no CRM message text. The same facts are in Tools → Site Health → Info.
+
 = Is there a WP-CLI command? =
 
 Yes. A person at the shell counts as the owner.

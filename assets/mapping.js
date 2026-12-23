@@ -228,6 +228,21 @@
 		run( detached, { ids: ids } );
 	} );
 
+	// Copy diagnostics: the block is in a read-only box; select it, and copy when the browser allows.
+	document.addEventListener( 'click', function ( event ) {
+		var copy = event.target.closest && event.target.closest( '[data-perfcrm-copy]' );
+		if ( ! copy ) {
+			return;
+		}
+		var box = document.getElementById( copy.getAttribute( 'data-perfcrm-copy' ) );
+		box.select();
+		if ( navigator.clipboard && navigator.clipboard.writeText ) {
+			navigator.clipboard.writeText( box.value ).then( function () {
+				show( 'success', copy.getAttribute( 'data-perfcrm-copied' ) );
+			} );
+		}
+	} );
+
 	document.addEventListener( 'click', function ( event ) {
 		var button = event.target.closest && event.target.closest( '[data-perfcrm-action]' );
 		if ( ! button ) {
