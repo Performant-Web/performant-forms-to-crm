@@ -9,6 +9,7 @@ namespace Performant\FormsToCrm;
 
 use Performant\FormsToCrm\Core\Clock;
 use Performant\FormsToCrm\Core\Jobs;
+use Performant\FormsToCrm\Jobs\CleanupJob;
 use Performant\FormsToCrm\Jobs\SendJob;
 use WP_Error;
 use WP_REST_Request;
@@ -96,6 +97,15 @@ final class Rest {
 				)
 			);
 		}
+		register_rest_route(
+			self::NAMESPACE,
+			'/settings',
+			array(
+				'methods'             => WP_REST_Server::CREATABLE,
+				'callback'            => array( self::class, 'save_settings' ),
+				'permission_callback' => array( self::class, 'allowed' ),
+			)
+		);
 		register_rest_route(
 			self::NAMESPACE,
 			'/mappings',
@@ -302,5 +312,59 @@ final class Rest {
 			return new WP_Error( 'perfcrm_not_found', __( 'That form was not found.', 'performant-forms-to-crm' ), array( 'status' => 404 ) );
 		}
 		return new WP_REST_Response( array( 'fields' => $fields ), 200 );
+	}
+
+	/**
+	 * `POST /settings` (F6, F7): any of `retention_days` (7, 30, 90), `keep_data` (boolean), `dismiss_dropped` (true).
+	 * Absent keys are left as they are; nothing is saved unless every key given is valid.
+	 *
+	 * @param WP_REST_Request $request The request.
+	 * @return WP_REST_Response|WP_Error
+	 */
+	public static function save_settings( WP_REST_Request $request ) {
+		$body = (array) $request->get_json_params() + (array) $request->get_body_params();
+		$bad  = static fn( string $field ): WP_Error => new WP_Error(
+			'perfcrm_invalid_setting',
+			__( 'That setting is not valid.', 'performant-forms-to-crm' ),
+			array(
+				'status' => 400,
+				'field'  => $field,
+			)
+		);
+		if ( array_key_exists( 'retention_days', $body ) && ( ! is_int( $body['retention_days'] ) || ! in_array( $body['retention_days'], CleanupJob::CHOICES, true ) ) ) {
+			return $bad( 'retention_days' );
+		}
+		if ( array_key_exists( 'keep_data', $body ) && ! is_bool( $body['keep_data'] ) ) {
+			return $bad( 'keep_data' );
+		}
+		if ( array_key_exists( 'dismiss_dropped', $body ) && true !== $body['dismiss_dropped'] ) {
+			return $bad( 'dismiss_dropped' );
+		}
+		if ( ! array_intersect_key( $body, array_flip( array( 'retention_days', 'keep_data', 'dismiss_dropped' ) ) ) ) {
+			return $bad( '' );
+		}
+		if ( isset( $body['retention_days'] ) ) {
+			$settings                   = (array) get_option( 'perfcrm_settings', array() );
+			$settings['retention_days'] = $body['retention_days'];
+			update_option( 'perfcrm_settings', $settings, false );
+		}
+		if ( isset( $body['keep_data'] ) ) {
+			update_option( Lifecycle::KEEP_OPTION, $body['keep_data'] ? '1' : '', false );
+		}
+		if ( isset( $body['dismiss_dropped'] ) ) {
+			$state            = (array) get_option( Connection::STATE_OPTION, array() );
+			$state['dropped'] = 0;
+			update_option( Connection::STATE_OPTION, $state, false );
+		}
+		return new WP_REST_Response(
+			array(
+				'message'  => __( 'Settings saved.', 'performant-forms-to-crm' ),
+				'settings' => array(
+					'retention_days' => CleanupJob::retention_days(),
+					'keep_data'      => (bool) get_option( Lifecycle::KEEP_OPTION, false ),
+				),
+			),
+			200
+		);
 	}
 }

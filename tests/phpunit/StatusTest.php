@@ -24,10 +24,21 @@ class StatusTest extends WP_UnitTestCase {
 
 	use RealTables;
 
+	/**
+	 * The mapped form's id.
+	 *
+	 * @var int
+	 */
+	private int $form = 0;
+
 	const EMPTY_STATE = 'Connect your CRM to start sending form entries. Nothing is stored or sent until you do.';
 
 	public function set_up() {
 		parent::set_up();
+		if ( ! defined( 'WPCF7_VERSION' ) ) {
+			$this->markTestSkipped( 'Contact Form 7 is not active.' );
+		}
+		wp_set_current_user( self::factory()->user->create( array( 'role' => 'administrator' ) ) );
 		$this->use_real_tables();
 		Lifecycle::ensure_installed();
 		Entries::delete_all();
@@ -67,14 +78,20 @@ class StatusTest extends WP_UnitTestCase {
 	 * @param bool $on Whether it is on.
 	 */
 	private function map( bool $on = true ): void {
+		$template = \WPCF7_ContactForm::get_template();
+		$template->set_title( 'Contact' );
+		$template->set_properties( array( 'form' => '[email* your-email] [submit]' ) );
+		$this->form = (int) $template->save();
 		update_option(
 			'perfcrm_mappings',
 			array(
-				'cf7:1' => array(
-					'source'  => 'cf7',
-					'form_id' => 1,
-					'crm'     => 'hubspot',
-					'on'      => $on,
+				'cf7:' . $this->form => array(
+					'source'      => 'cf7',
+					'form_id'     => $this->form,
+					'crm'         => 'hubspot',
+					'on'          => $on,
+					'email_field' => 'your-email',
+					'pairs'       => array(),
 				),
 			),
 			false
@@ -246,6 +263,84 @@ class StatusTest extends WP_UnitTestCase {
 		$header = Status::header();
 		$this->assertSame( 'green', $header['colour'] );
 		$this->assertSame( 'Connected to HubSpot. 2 entries sent in the last 30 days. Last sent ' . Status::local_time( $last ) . '.', $header['text'] );
+	}
+
+	public function test_dropped_is_red_with_dismiss_and_the_retention_days() {
+		$this->connect();
+		$this->map();
+		$this->state( array( 'dropped' => 3 ) );
+		$header = Status::header();
+		$this->assertSame( 'red', $header['colour'] );
+		$this->assertSame( '3 undelivered entries were deleted, at the 10,000-entry limit or after 30 days.', $header['text'] );
+		$this->assertSame( 'Dismiss', $header['action']['label'] );
+		$this->assertSame( '/settings', $header['action']['route'] );
+		update_option( 'perfcrm_settings', array( 'retention_days' => 7 ), false );
+		$this->assertStringContainsString( 'after 7 days.', Status::header()['text'] );
+		$this->state( array( 'dropped' => 1 ) );
+		$this->assertStringStartsWith( '1 undelivered entry was deleted', Status::header()['text'] );
+	}
+
+	public function test_failed_beats_dropped_and_dropped_beats_a_pause() {
+		$this->connect();
+		$this->map();
+		$this->state( array( 'dropped' => 3 ) );
+		$this->state( array( 'paused_until' => Clock::mysql( Clock::now() + 600 ) ) );
+		$this->assertStringContainsString( 'undelivered entries were deleted', Status::header()['text'] );
+		$this->rows( 'failed', 3 );
+		$this->assertStringContainsString( 'could not be delivered', Status::header()['text'] );
+	}
+
+	public function test_a_form_that_needs_attention_is_amber_with_a_link_to_the_forms_tab() {
+		$this->connect();
+		$this->map();
+		$template = \WPCF7_ContactForm::get_instance( $this->form );
+		$template->set_properties( array( 'form' => '[text other] [submit]' ) );
+		$template->save();
+		$header = Status::header();
+		$this->assertSame( 'amber', $header['colour'] );
+		$this->assertSame( '1 form needs attention.', $header['text'] );
+		$this->assertStringContainsString( 'tab=forms', $header['link']['url'] );
+
+		$this->rows( 'retry', 1, -600 );
+		$this->assertStringContainsString( 'will be tried again', Status::header()['text'] );
+		Entries::delete_all();
+
+		$template->set_properties( array( 'form' => '[email* your-email] [submit]' ) );
+		$template->save();
+		$this->assertSame( 'green', Status::header()['colour'] );
+	}
+
+	public function test_an_off_mapping_that_needs_attention_counts_and_not_connected_stays_grey() {
+		$this->map( false );
+		$template = \WPCF7_ContactForm::get_instance( $this->form );
+		$template->set_properties( array( 'form' => '[text other]' ) );
+		$template->save();
+		$this->assertSame( 'grey', Status::header()['colour'] );
+		$this->connect();
+		$this->assertSame( '1 form needs attention.', Status::header()['text'] );
+	}
+
+	public function test_the_foot_shows_on_the_empty_state_and_on_every_tab() {
+		$render = static function ( string $tab = '' ): string {
+			$_GET['tab'] = $tab; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			ob_start();
+			Screen::render();
+			return (string) ob_get_clean();
+		};
+		$html   = $render();
+		$this->assertStringContainsString( 'Keep settings when the plugin is deleted', $html );
+		$this->assertDoesNotMatchRegularExpression( '/name="keep_data"[^>]*checked/', $html );
+		$this->assertMatchesRegularExpression( '/<option value="30" selected=\'selected\'>30 days/', $html );
+
+		$this->connect();
+		$this->map();
+		update_option( 'perfcrm_keep_data', '1', false );
+		foreach ( array( 'connection', 'forms' ) as $tab ) {
+			$html = $render( $tab );
+			$this->assertMatchesRegularExpression( '/name="keep_data"[^>]*checked/', $html, $tab );
+			$this->assertStringContainsString( 'name="retention_days"', $html, $tab );
+		}
+		unset( $_GET['tab'] );
 	}
 
 	public function test_get_status_has_no_token() {
