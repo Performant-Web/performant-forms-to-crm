@@ -30,3 +30,4 @@ HubSpot's [terms of service](https://legal.hubspot.com/terms-of-service) and [pr
 * In development.
 * Activation creates the entries table; uninstall removes the table, the options and the scheduled jobs on every site ("Keep settings" keeps the mappings and the settings).
 * Connect HubSpot with your private app's access token: one request loads the contact fields; Disconnect keeps mappings and entries; switching CRM asks first. REST routes `performant-crm/v1/connection` and `/fields/refresh`.
+* Contact Form 7: each accepted submission of a mapped form is stored as an entry waiting to be sent, during the submission and without contacting the CRM; an unticked consent box, an invalid email address or the `perfcrm_should_send` filter store a skipped entry without the address or the values. A failure of ours never changes the form's own result.
