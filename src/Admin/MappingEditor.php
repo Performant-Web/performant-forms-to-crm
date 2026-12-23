@@ -34,10 +34,9 @@ final class MappingEditor {
 		/* translators: %s: the form's name. */
 		printf( '<h2>%s</h2>', esc_html( sprintf( __( 'Map %s', 'performant-forms-to-crm' ), $title ) ) );
 		printf(
-			'<form id="perfcrm-mapping" class="perfcrm-card perfcrm-editor" data-source="%s" data-form-id="%d" data-list="%s" data-saved="%s" data-max="%d">',
+			'<form id="perfcrm-mapping" class="perfcrm-card perfcrm-editor" data-source="%s" data-form-id="%d" data-saved="%s" data-max="%d">',
 			esc_attr( $integration->source() ),
 			(int) $form_id,
-			esc_url( $list ),
 			esc_attr__( 'Mapping saved.', 'performant-forms-to-crm' ),
 			(int) Mappings::MAX_PAIRS
 		);

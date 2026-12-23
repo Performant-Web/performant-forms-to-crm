@@ -100,7 +100,10 @@
 					try {
 						window.sessionStorage.setItem( KEY, form.getAttribute( 'data-saved' ) );
 					} catch ( e ) {}
-					window.location.href = form.getAttribute( 'data-list' );
+					// Back to the list on this same screen, built here rather than read from the page.
+					var url = new URL( window.location.href );
+					url.searchParams.delete( 'edit' );
+					window.location.assign( url.toString() );
 				},
 				function ( error ) {
 					var message = ( error && error.message ) || 'Error';
