@@ -195,6 +195,17 @@ final class Entries {
 	}
 
 	/**
+	 * Rows sent at or after a time (the green status line).
+	 *
+	 * @param string $since UTC time.
+	 */
+	public static function count_sent_since( string $since ): int {
+		global $wpdb;
+		$table = self::table();
+		return (int) self::quietly( fn() => $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE status = 'sent' AND sent_at >= %s", $since ) ) );
+	}
+
+	/**
 	 * Row counts by status, in one query.
 	 *
 	 * @return array<string, int>

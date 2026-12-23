@@ -34,6 +34,7 @@ final class Plugin {
 
 		Lifecycle::register();
 		Rest::register();
+		Admin\Screen::register();
 		Jobs::register(
 			CleanupJob::NAME,
 			array(

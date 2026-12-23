@@ -69,6 +69,15 @@ final class Rest {
 		);
 		register_rest_route(
 			self::NAMESPACE,
+			'/status',
+			array(
+				'methods'             => WP_REST_Server::READABLE,
+				'callback'            => static fn(): WP_REST_Response => new WP_REST_Response( Status::data(), 200 ),
+				'permission_callback' => array( self::class, 'allowed' ),
+			)
+		);
+		register_rest_route(
+			self::NAMESPACE,
 			'/send',
 			array(
 				'methods'             => WP_REST_Server::CREATABLE,
