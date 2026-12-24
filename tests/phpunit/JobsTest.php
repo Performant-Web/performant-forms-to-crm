@@ -101,10 +101,13 @@ class JobsTest extends WP_UnitTestCase {
 
 	public function test_a_throwing_callback_is_logged_released_and_retried() {
 		$this->returns = 'throw';
+		// The real clock can tick over while the job runs, so bracket the retry time instead of pinning it.
+		$before = Clock::now();
 		do_action( 'perfcrm_job_t' );
 		$this->assertFalse( Jobs::is_running( 't' ) );
 		$this->assertFalse( get_option( 'perfcrm_lock_t' ) );
-		$this->assertSame( Clock::now() + 300, Jobs::next_run( 't' ) );
+		$this->assertGreaterThanOrEqual( $before + 300, Jobs::next_run( 't' ) );
+		$this->assertLessThanOrEqual( Clock::now() + 300, Jobs::next_run( 't' ) );
 		$failures = array_filter(
 			Events::lines( 10 ),
 			static function ( $line ) {
