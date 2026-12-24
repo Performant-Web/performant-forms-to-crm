@@ -51,6 +51,7 @@ The exit code is 0 when it worked, 1 when the site cannot do it (no CRM connecte
 
 = 0.1.0 =
 * In development.
+* The status header reads "1 entry" and "1 form" in the singular, and the retry line reads "1 entry will be tried again".
 * Copy diagnostics: the theme's name and version (not only its slug); a missing entries table is said on the screen, not shown as zero entries; network-active plugins are listed on multisite, marked (network).
 * WP-CLI: `wp performant-crm status`, `list`, `send` and `resend`, with exit codes 0, 1 and 2.
 * The privacy-policy text is built only where WordPress can show it, so other admin screens run no query of ours.

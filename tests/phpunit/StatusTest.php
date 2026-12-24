@@ -146,7 +146,25 @@ class StatusTest extends WP_UnitTestCase {
 		$this->rows( 'queued', 2 );
 		$header = Status::header();
 		$this->assertSame( 'grey', $header['colour'] );
-		$this->assertSame( 'No CRM is connected. 2 entries are waiting and 1 forms are mapped. Connect again to send them.', $header['text'] );
+		$this->assertSame( 'No CRM is connected. 2 entries are waiting and 1 form is mapped. Connect again to send them.', $header['text'] );
+	}
+
+	public function test_singular_counts_read_as_one_entry_and_one_form() {
+		$this->map();
+		$this->rows( 'queued', 1 );
+		$this->assertSame( 'No CRM is connected. 1 entry is waiting and 1 form is mapped. Connect again to send them.', Status::header()['text'] );
+
+		$this->connect( 'broken', 'token' );
+		$this->assertStringContainsString( '1 entry is waiting and will be sent', Status::header()['text'] );
+
+		$this->connect();
+		$this->state( array( 'paused_until' => Clock::mysql( Clock::now() + 600 ) ) );
+		$this->assertStringEndsWith( '1 entry is waiting.', Status::header()['text'] );
+
+		$this->state( array( 'paused_until' => null ) );
+		Entries::delete_all();
+		$this->rows( 'queued', 1, 1800 );
+		$this->assertStringStartsWith( '1 entry is waiting, but the site\'s scheduler has not run.', Status::header()['text'] );
 	}
 
 	public function test_a_table_that_cannot_be_created_is_red_and_wins() {
@@ -236,7 +254,7 @@ class StatusTest extends WP_UnitTestCase {
 		$this->rows( 'retry', 1, -600 );
 		$header = Status::header();
 		$this->assertSame( 'amber', $header['colour'] );
-		$this->assertStringStartsWith( '1 entries will be tried again; the next at ', $header['text'] );
+		$this->assertStringStartsWith( '1 entry will be tried again; the next at ', $header['text'] );
 	}
 
 	public function test_connected_without_a_mapping_on_is_amber() {
@@ -373,6 +391,7 @@ class StatusTest extends WP_UnitTestCase {
 			$wpdb->queries,
 			static fn( $query ) => 1 === preg_match( '/Performant\\\\FormsToCrm\\\\(?!Tests\\\\)/', (string) $query[2] ) && false === strpos( (string) $query[2], 'ActionScheduler' ) // Action Scheduler (Fluent Forms bundles it) is not ours to budget.
 		);
+		$this->assertGreaterThan( 0, count( $ours ), 'The filter matched none of our queries, so the budget below would prove nothing.' );
 		$this->assertLessThanOrEqual( 12, count( $ours ) );
 		$this->assertStringContainsString( self::EMPTY_STATE, $html );
 		$this->assertStringNotContainsString( 'nav-tab', $html, 'The empty state has no tabs.' );

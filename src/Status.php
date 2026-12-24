@@ -127,8 +127,18 @@ final class Status {
 		if ( 0 === $mapped && 0 === array_sum( $counts ) ) {
 			return self::line( 'grey', __( 'Connect your CRM to start sending form entries. Nothing is stored or sent until you do.', 'performant-forms-to-crm' ) );
 		}
-		/* translators: 1: number of entries, 2: number of forms. */
-		return self::line( 'grey', sprintf( __( 'No CRM is connected. %1$d entries are waiting and %2$d forms are mapped. Connect again to send them.', 'performant-forms-to-crm' ), $waiting, $mapped ) );
+		/* translators: 1: the entries waiting, e.g. "1 entry is waiting", 2: the forms mapped, e.g. "2 forms are mapped". */
+		return self::line( 'grey', sprintf( __( 'No CRM is connected. %1$s and %2$s. Connect again to send them.', 'performant-forms-to-crm' ), self::waiting_text( $waiting ), sprintf( _n( '%d form is mapped', '%d forms are mapped', $mapped, 'performant-forms-to-crm' ), $mapped ) ) );
+	}
+
+	/**
+	 * "1 entry is waiting" or "2 entries are waiting", with the count's own grammar and no full stop.
+	 *
+	 * @param int $waiting Entries waiting.
+	 */
+	private static function waiting_text( int $waiting ): string {
+		/* translators: %d: number of entries. */
+		return sprintf( _n( '%d entry is waiting', '%d entries are waiting', $waiting, 'performant-forms-to-crm' ), $waiting );
 	}
 
 	/**
@@ -148,8 +158,8 @@ final class Status {
 			/* translators: %s: the CRM's name. */
 			$first = sprintf( __( '%s rejected the saved token.', 'performant-forms-to-crm' ), $crm );
 		}
-		/* translators: 1: number of entries, 2: number of days. */
-		$then = sprintf( __( '%1$d entries are waiting and will be sent when you connect again. They are kept for %2$d days.', 'performant-forms-to-crm' ), $waiting, self::days() );
+		/* translators: 1: the entries waiting, e.g. "1 entry is waiting", 2: number of days. */
+		$then = sprintf( __( '%1$s and will be sent when you connect again. They are kept for %2$d days.', 'performant-forms-to-crm' ), self::waiting_text( $waiting ), self::days() );
 		$line = self::line( 'red', $first . ' ' . $then );
 
 		$line['link'] = array(
@@ -190,8 +200,8 @@ final class Status {
 		}
 		$paused = SendJob::paused_until();
 		if ( null !== $paused ) {
-			/* translators: 1: the CRM's name, 2: a time, 3: number of entries. */
-			return self::line( 'amber', sprintf( __( '%1$s asked us to slow down. Sending resumes at %2$s. %3$d entries are waiting.', 'performant-forms-to-crm' ), $crm, self::local_time( $paused ), $waiting ) );
+			/* translators: 1: the CRM's name, 2: a time, 3: the entries waiting, e.g. "2 entries are waiting". */
+			return self::line( 'amber', sprintf( __( '%1$s asked us to slow down. Sending resumes at %2$s. %3$s.', 'performant-forms-to-crm' ), $crm, self::local_time( $paused ), self::waiting_text( $waiting ) ) );
 		}
 		$stuck = self::scheduler_stuck( $waiting );
 		if ( null !== $stuck ) {
@@ -200,7 +210,7 @@ final class Status {
 		$retry = $counts['retry'] ?? 0;
 		if ( $retry > 0 ) {
 			/* translators: 1: number of entries, 2: a time. */
-			return self::line( 'amber', sprintf( __( '%1$d entries will be tried again; the next at %2$s.', 'performant-forms-to-crm' ), $retry, self::local_time( (string) Entries::earliest_retry() ) ) );
+			return self::line( 'amber', sprintf( _n( '%1$d entry will be tried again; the next at %2$s.', '%1$d entries will be tried again; the next at %2$s.', $retry, 'performant-forms-to-crm' ), $retry, self::local_time( (string) Entries::earliest_retry() ) ) );
 		}
 		$attention = self::attention_count();
 		if ( $attention > 0 ) {
@@ -266,8 +276,8 @@ final class Status {
 		}
 		$line = self::line(
 			'amber',
-			/* translators: %d: number of entries. */
-			sprintf( __( '%d entries are waiting, but the site\'s scheduler has not run. Press Send now, and check that WP-Cron works on this site.', 'performant-forms-to-crm' ), $waiting )
+			/* translators: %s: the entries waiting, e.g. "1 entry is waiting". */
+			sprintf( __( '%s, but the site\'s scheduler has not run. Press Send now, and check that WP-Cron works on this site.', 'performant-forms-to-crm' ), self::waiting_text( $waiting ) )
 		);
 
 		$line['action'] = array(
