@@ -165,6 +165,13 @@ class StatusTest extends WP_UnitTestCase {
 		Entries::delete_all();
 		$this->rows( 'queued', 1, 1800 );
 		$this->assertStringStartsWith( '1 entry is waiting, but the site\'s scheduler has not run.', Status::header()['text'] );
+
+		$this->state( array( 'paused_until' => null ) );
+		Entries::delete_all();
+		$this->connect();
+		$this->map();
+		$this->rows( 'sent', 1, 0, Clock::mysql() );
+		$this->assertSame( 'Connected to HubSpot. 1 entry sent in the last 30 days.', Status::header()['text'] );
 	}
 
 	public function test_a_table_that_cannot_be_created_is_red_and_wins() {
@@ -406,7 +413,7 @@ class StatusTest extends WP_UnitTestCase {
 			static fn( $query ) => 1 === preg_match( '/Performant\\\\FormsToCrm\\\\(?!Tests\\\\)/', (string) $query[2] ) && false === strpos( (string) $query[2], 'ActionScheduler' ) // Action Scheduler (Fluent Forms bundles it) is not ours to budget.
 		);
 		$this->assertGreaterThan( 0, count( $ours ), 'The filter matched none of our queries, so the budget below would prove nothing.' );
-		$this->assertLessThanOrEqual( 12, count( $ours ) );
+		$this->assertLessThanOrEqual( 12, count( $ours ), sprintf( 'Our queries on the empty screen: %d (budget 12).', count( $ours ) ) );
 		$this->assertStringContainsString( self::EMPTY_STATE, $html );
 		$this->assertStringNotContainsString( 'nav-tab', $html, 'The empty state has no tabs.' );
 	}
@@ -465,7 +472,7 @@ class StatusTest extends WP_UnitTestCase {
 			static fn( $query ) => 1 === preg_match( '/Performant\\\\FormsToCrm\\\\(?!Tests\\\\)/', (string) $query[2] ) && false === strpos( (string) $query[2], 'ActionScheduler' ) // Action Scheduler (Fluent Forms bundles it) is not ours to budget.
 		);
 		$this->assertGreaterThan( 0, count( $ours ) );
-		$this->assertLessThanOrEqual( 12, count( $ours ) );
+		$this->assertLessThanOrEqual( 12, count( $ours ), sprintf( 'Our queries on the connected screen: %d (budget 12).', count( $ours ) ) );
 		$this->assertStringContainsString( 'perfcrm-diagnostics', $html );
 		$this->assertStringContainsString( 'Keep settings when the plugin is deleted', $html, 'The measured page must include the foot.' );
 		foreach ( array( 'perfcrm_token', 'perfcrm_connection', 'perfcrm_mappings' ) as $option ) {
