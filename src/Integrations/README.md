@@ -31,6 +31,7 @@ Read on 2026-12-24 against the installed 7.0.1 (`WP_PLUGIN_DIR/fluentform`, `FLU
 Inputs are read from the form's JSON (containers hold `columns[].fields`), not through Fluent Forms' PHP classes, so only the stable table layout is relied on. A name input arrives as an array of `first_name`, `middle_name`, `last_name`; the reader joins the non-empty parts with a space.
 
 Left out of the fields offered: `input_file`, `input_image`, `input_password`, `payment_method`, `custom_payment_component`, `multi_payment_component`, `subscription_payment_component`, `item_quantity_component`, `payment_summary_component`, `payment_coupon`, `recaptcha`, `hcaptcha`, `turnstile`, and the layout-only elements `section_break`, `custom_html`, `container`, `form_step`, `shortcode`, `action_hook`, `custom_submit_button`, `save_progress_button`, `accordion`.
+
 ## WPForms (2.0.6, Lite)
 
 | What we use | Confirmed in |
