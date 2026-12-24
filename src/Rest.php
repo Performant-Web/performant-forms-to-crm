@@ -335,6 +335,27 @@ final class Rest {
 				)
 			);
 		}
+		self::store_settings( $body );
+		return new WP_REST_Response(
+			array(
+				'message'  => __( 'Settings saved.', 'performant-forms-to-crm' ),
+				'settings' => array(
+					'retention_days' => CleanupJob::retention_days(),
+					'keep_data'      => (bool) get_option( Lifecycle::KEEP_OPTION, false ),
+					'alert_on'       => Alert::is_on(),
+					'alert_email'    => Alert::email(),
+				),
+			),
+			200
+		);
+	}
+
+	/**
+	 * Saves the keys of a valid `POST /settings` body. Only the keys sent are touched.
+	 *
+	 * @param array<string, mixed> $body The validated body.
+	 */
+	private static function store_settings( array $body ): void {
 		$settings = array_intersect_key( $body, array_flip( array( 'retention_days', 'alert_on' ) ) );
 		if ( array_key_exists( 'alert_email', $body ) ) {
 			$email                   = trim( (string) $body['alert_email'] );
@@ -351,18 +372,6 @@ final class Rest {
 			$state['dropped'] = 0;
 			update_option( Connection::STATE_OPTION, $state, false );
 		}
-		return new WP_REST_Response(
-			array(
-				'message'  => __( 'Settings saved.', 'performant-forms-to-crm' ),
-				'settings' => array(
-					'retention_days' => CleanupJob::retention_days(),
-					'keep_data'      => (bool) get_option( Lifecycle::KEEP_OPTION, false ),
-					'alert_on'       => Alert::is_on(),
-					'alert_email'    => Alert::email(),
-				),
-			),
-			200
-		);
 	}
 
 	/**
