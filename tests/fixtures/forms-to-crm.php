@@ -1,0 +1,119 @@
+<?php
+/**
+ * The product fixture's forms (SPEC §12): one lab form in each of Contact Form 7, WPForms and Fluent Forms, each
+ * with name, email, phone, message, a consent checkbox and a file field. Required by PHPUnit, or run with
+ * `wp eval-file` by Playwright. Returns array( 'cf7' => id, 'wpforms' => id, 'fluentforms' => id ), with a key
+ * only for each form plugin that is active.
+ *
+ * Idempotent: a form is found by its title and nothing is created again. A caller may set $perfcrm_inactive
+ * (source names) before requiring this file to leave a source out, as the test for a missing plugin does.
+ *
+ * @package Performant\FormsToCrm
+ */
+
+use Performant\FormsToCrm\Forms;
+
+$perfcrm_inactive = $perfcrm_inactive ?? array();
+
+// Each source's title and the code that creates its form when it's missing. Closures, not functions, so a
+// second require in the same process doesn't redeclare them.
+$perfcrm_lab = array(
+	'cf7'         => array(
+		'title'  => 'Lab form (Contact Form 7)',
+		'create' => static function ( string $title ): int {
+			$form = WPCF7_ContactForm::get_template();
+			$form->set_title( $title );
+			$form->set_properties(
+				array(
+					'form' => "<label> Name\n    [text* name] </label>\n"
+						. "<label> Email\n    [email* email] </label>\n"
+						. "<label> Phone\n    [tel phone] </label>\n"
+						. "<label> Message\n    [textarea message] </label>\n"
+						. "[acceptance consent] I agree to be contacted.\n"
+						. "<label> Attachment\n    [file attachment] </label>\n"
+						. '[submit "Send"]',
+				)
+			);
+			return (int) $form->save();
+		},
+	),
+	'wpforms'     => array(
+		'title'  => 'Lab form (WPForms)',
+		'create' => static function ( string $title ): int {
+			$fields = array(
+				1 => array( 'text', 'Name' ),
+				2 => array( 'email', 'Email' ),
+				3 => array( 'phone', 'Phone' ),
+				4 => array( 'textarea', 'Message' ),
+				5 => array( 'gdpr-checkbox', 'Consent' ),
+				6 => array( 'file-upload', 'Attachment' ),
+			);
+			$content = array();
+			foreach ( $fields as $id => $field ) {
+				$content[ $id ] = array(
+					'id'    => (string) $id,
+					'type'  => $field[0],
+					'label' => $field[1],
+				);
+			}
+			return (int) wp_insert_post(
+				array(
+					'post_type'    => 'wpforms',
+					'post_status'  => 'publish',
+					'post_title'   => $title,
+					'post_content' => wp_slash( wp_json_encode( array( 'fields' => $content ) ) ),
+				)
+			);
+		},
+	),
+	'fluentforms' => array(
+		'title'  => 'Lab form (Fluent Forms)',
+		'create' => static function ( string $title ): int {
+			global $wpdb;
+			$elements = array(
+				array( 'input_text', 'name', 'Name' ),
+				array( 'input_email', 'email', 'Email' ),
+				array( 'input_text', 'phone', 'Phone' ),
+				array( 'textarea', 'message', 'Message' ),
+				array( 'input_checkbox', 'consent', 'Consent' ),
+				array( 'input_file', 'attachment', 'Attachment' ),
+			);
+			$fields = array();
+			foreach ( $elements as $element ) {
+				$fields[] = array(
+					'element'    => $element[0],
+					'attributes' => array( 'name' => $element[1] ),
+					'settings'   => array( 'label' => $element[2] ),
+				);
+			}
+			$wpdb->insert(
+				$wpdb->prefix . 'fluentform_forms',
+				array(
+					'title'       => $title,
+					'status'      => 'published',
+					'form_fields' => wp_json_encode( array( 'fields' => $fields ) ),
+					'created_at'  => current_time( 'mysql' ),
+					'updated_at'  => current_time( 'mysql' ),
+				)
+			);
+			return (int) $wpdb->insert_id;
+		},
+	),
+);
+
+$perfcrm_ids = array();
+foreach ( $perfcrm_lab as $perfcrm_source => $perfcrm_form ) {
+	$perfcrm_integration = Forms::get( $perfcrm_source );
+	if ( in_array( $perfcrm_source, $perfcrm_inactive, true ) || null === $perfcrm_integration ) {
+		continue;
+	}
+	$perfcrm_found = null;
+	foreach ( $perfcrm_integration->forms() as $perfcrm_listed ) {
+		if ( $perfcrm_listed['title'] === $perfcrm_form['title'] ) {
+			$perfcrm_found = $perfcrm_listed['id'];
+			break;
+		}
+	}
+	$perfcrm_ids[ $perfcrm_source ] = $perfcrm_found ?? $perfcrm_form['create']( $perfcrm_form['title'] );
+}
+return $perfcrm_ids;
