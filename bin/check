@@ -11,7 +11,9 @@
 #                        in --full, but only the Playwright specs changed
 #                        against the base; the whole suite runs nightly
 #   bin/check --full     everything: ESLint on assets/js/, PHPUnit single site
-#                        and multisite, the query budget (wp profile), Plugin
+#                        and multisite, PHPUnit --group large (SPEC §10's
+#                        budgets at 10,000 entries; red if the guard skips any
+#                        of its tests), the query budget (wp profile), Plugin
 #                        Check on the distributable, every Playwright spec
 #   bin/check --baselines
 #                        writes the screenshot baselines that no longer match, or
@@ -227,6 +229,22 @@ check_phpunit() {
 	fi
 }
 
+# check_large: PHPUnit's large group, the nightly's SPEC §10 budgets. LargeFixtureTest
+# skips itself, with this message, when the command line doesn't ask for the group;
+# a skip here is a silent pass of the budgets, so it fails the check.
+check_large() {
+	local log=phpunit-large.log counts
+	step phpunit "$log" "vendor/bin/phpunit --colors=never --group large"
+	counts="$(grep -E '^(OK|OK, but|Tests: |No tests executed)' "$LOGS/$log" | tail -n1 || true)"
+	if grep -q 'Nightly only: run with --group large' "$LOGS/$log"; then
+		report FAIL "PHPUnit large" "a test skipped for the guard's reason, so the budgets didn't run" "$SECS"
+	elif [ "$STATUS" = 0 ]; then
+		report PASS "PHPUnit large" "${counts:-done}" "$SECS"
+	else
+		report FAIL "PHPUnit large" "${counts:-$(tail -n1 "$LOGS/$log")}" "$SECS"
+	fi
+}
+
 # In CI the job log is all the developer and the lead can read: their sandboxes
 # can't download the check-logs artifact, so a red run was resumed without the
 # assertion that failed (factory#328). There the failures are printed after the
@@ -416,6 +434,7 @@ main() {
 		check_eslint assets/js/
 		check_phpunit "PHPUnit" phpunit.log ""
 		check_phpunit "PHPUnit multisite" phpunit-multisite.log "WP_MULTISITE=1"
+		if [ "$MODE" = full ]; then check_large; fi
 		check_budget
 		check_plugin_check
 		if [ "$MODE" = gate ]; then check_e2e_changed; else check_e2e; fi
