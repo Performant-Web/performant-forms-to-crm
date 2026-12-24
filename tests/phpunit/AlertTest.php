@@ -141,6 +141,7 @@ class AlertTest extends WP_UnitTestCase {
 		foreach ( array( 'ada@example.com', 'Secretvalue', 'test-token' ) as $secret ) {
 			$this->assertStringNotContainsString( $secret, $mail['subject'] . $mail['message'] );
 		}
+		$this->assertDoesNotMatchRegularExpression( '/[<>]/', $mail['message'], 'the body is plain text' );
 		$this->assertStringNotContainsString( 'ops@example.com', (string) wp_json_encode( Events::lines( 100 ) ) );
 
 		$this->clock( 23 * HOUR_IN_SECONDS );
@@ -159,6 +160,10 @@ class AlertTest extends WP_UnitTestCase {
 		$this->run_job();
 		$this->assertCount( 1, $this->mails );
 		$this->assertStringEndsWith( 'the connection to HubSpot needs attention', $this->mails[0]['subject'] );
+		$body = $this->mails[0]['message'];
+		$this->assertDoesNotMatchRegularExpression( '/[<>]/', $body, 'the body is plain text' );
+		$this->assertStringNotContainsString( 'ada@example.com', $body );
+		$this->assertStringNotContainsString( 'test-token', $body );
 	}
 
 	public function test_failures_then_a_401_send_one_connection_email() {
@@ -186,6 +191,12 @@ class AlertTest extends WP_UnitTestCase {
 		$this->queue();
 		$this->run_job();
 		$this->assertSame( array(), $this->mails );
+	}
+
+	public function test_the_lab_switch_makes_wp_mail_return_false() {
+		perfcrm_lab_set( array( 'mail_fails' => true ) );
+		$this->assertFalse( wp_mail( 'owner@example.com', 'Check', 'Body' ) );
+		$this->assertSame( array(), $this->mails, 'the switch stops the mail before it is captured' );
 	}
 
 	public function test_a_failed_send_is_logged_and_tried_again() {
