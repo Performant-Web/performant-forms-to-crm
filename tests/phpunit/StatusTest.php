@@ -353,12 +353,26 @@ class StatusTest extends WP_UnitTestCase {
 		$this->connect();
 		$this->map();
 		update_option( 'perfcrm_keep_data', '1', false );
-		foreach ( array( 'connection', 'forms' ) as $tab ) {
+		// One entry, so the Entries tab renders its table and not its empty text.
+		Entries::insert(
+			array(
+				'source'   => 'contact-form-7',
+				'form_id'  => 1,
+				'crm'      => 'hubspot',
+				'created'  => Clock::mysql(),
+				'next_try' => Clock::mysql(),
+				'status'   => 'sent',
+				'email'    => 'visitor@example.com',
+			)
+		);
+		foreach ( array( 'connection', 'forms', 'entries' ) as $tab ) {
 			$html = $render( $tab );
 			$this->assertMatchesRegularExpression( '/name="keep_data"[^>]*checked/', $html, $tab );
 			$this->assertStringContainsString( 'name="retention_days"', $html, $tab );
 		}
+		$this->assertStringContainsString( 'visitor@example.com', $render( 'entries' ), 'The Entries tab should render its table.' );
 		unset( $_GET['tab'] );
+		Entries::delete_all();
 	}
 
 	public function test_get_status_has_no_token() {
@@ -453,6 +467,7 @@ class StatusTest extends WP_UnitTestCase {
 		$this->assertGreaterThan( 0, count( $ours ) );
 		$this->assertLessThanOrEqual( 12, count( $ours ) );
 		$this->assertStringContainsString( 'perfcrm-diagnostics', $html );
+		$this->assertStringContainsString( 'Keep settings when the plugin is deleted', $html, 'The measured page must include the foot.' );
 		foreach ( array( 'perfcrm_token', 'perfcrm_connection', 'perfcrm_mappings' ) as $option ) {
 			delete_option( $option );
 		}
