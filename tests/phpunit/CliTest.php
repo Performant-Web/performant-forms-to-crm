@@ -10,6 +10,7 @@ namespace Performant\FormsToCrm\Tests;
 use Performant\FormsToCrm\Cli;
 use Performant\FormsToCrm\Core\Clock;
 use Performant\FormsToCrm\Entries;
+use Performant\FormsToCrm\Status;
 use Performant\FormsToCrm\Tests\Support\SendFixtures;
 use WP_UnitTestCase;
 
@@ -153,6 +154,30 @@ class CliTest extends WP_UnitTestCase {
 		$this->assertCount( 7, $fresh[1] );
 	}
 
+	public function test_status_connected_shows_the_header_and_counts(): void {
+		$this->queue();
+		$sent   = $this->queue();
+		$failed = $this->queue();
+		$this->mark( $sent, 'sent' );
+		$this->mark( $failed, 'failed' );
+		$result = Cli::status_result();
+		$header = Status::header();
+		$this->assertSame( 0, $result[0] );
+		$this->assertSame( $header['colour'] . ': ' . $header['text'], $result[1][0] );
+		$this->assertSame( 'Connection: hubspot connected', $result[1][1] );
+		$expected = array(
+			'queued'  => 1,
+			'retry'   => 0,
+			'failed'  => 1,
+			'sent'    => 1,
+			'skipped' => 0,
+		);
+		foreach ( $expected as $status => $count ) {
+			$this->assertContains( "{$status}: {$count}", $result[1] );
+		}
+		$this->assertCount( 7, $result[1] );
+	}
+
 	/**
 	 * Drop this site's table and version, as on a site from before network activation.
 	 */
@@ -188,6 +213,24 @@ class CliTest extends WP_UnitTestCase {
 		remove_filter( 'query', $break );
 		$this->assertSame( 1, $result[0] );
 		$this->assertStringContainsString( "The plugin's table could not be created", $result[1][0] );
+	}
+
+	public function test_a_command_recreates_a_missing_table_or_exits_1_saying_why(): void {
+		$table = $this->forget_install();
+		$break = static function ( $query ) use ( $table ) {
+			return 0 === strpos( ltrim( $query ), 'CREATE TABLE' ) ? str_replace( $table, 'perfcrm entries', $query ) : $query;
+		};
+		add_filter( 'query', $break );
+		$failed = Cli::list_result( array() );
+		remove_filter( 'query', $break );
+		$this->assertSame( 1, $failed[0] );
+		$this->assertStringStartsWith( "The plugin's table could not be created: ", $failed[1][0] );
+		$this->assertFalse( $this->table_exists( $table ) );
+
+		$recreated = Cli::list_result( array() );
+		$this->assertSame( array( 0, array( 'No entries.' ), array() ), $recreated );
+		$this->assertTrue( $this->table_exists( $table ) );
+		$this->assertSame( '1', get_option( 'perfcrm_db_version' ) );
 	}
 
 	public function test_nothing_secret_is_printed(): void {
