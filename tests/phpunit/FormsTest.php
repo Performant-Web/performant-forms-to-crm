@@ -135,9 +135,14 @@ class FormsTest extends WP_UnitTestCase {
 	}
 
 	public function test_registry_holds_only_the_active_plugins(): void {
-		$expected = defined( 'FLUENTFORM_VERSION' ) ? array( 'cf7', 'fluentforms' ) : array( 'cf7' );
+		$expected = array( 'cf7' );
+		if ( defined( 'FLUENTFORM_VERSION' ) ) {
+			$expected[] = 'fluentforms';
+		}
+		if ( defined( 'WPFORMS_VERSION' ) ) {
+			$expected[] = 'wpforms';
+		}
 		$this->assertSame( $expected, array_keys( Forms::all() ) );
-		$this->assertNull( Forms::get( 'wpforms' ) );
 	}
 
 	public function test_handler_called_once_when_mail_sent(): void {

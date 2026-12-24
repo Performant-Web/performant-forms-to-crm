@@ -266,7 +266,7 @@ class MappingsTest extends WP_UnitTestCase {
 
 		wp_delete_post( $this->form, true );
 		$this->assertSame( array( 'form_missing' ), Mappings::attention( $mapping ) );
-		$this->assertSame( array( 'plugin_inactive' ), Mappings::attention( array( 'source' => 'wpforms' ) ) );
+		$this->assertSame( array( 'plugin_inactive' ), Mappings::attention( array( 'source' => 'gravityforms' ) ) );
 	}
 
 	public function test_delete(): void {
@@ -283,7 +283,7 @@ class MappingsTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $ok->get_status() );
 		$this->assertContains( 'your-email', array_column( $ok->get_data()['fields'], 'name' ) );
 		$this->assertSame( 404, $this->call( 'GET', '/forms/cf7/999999/fields' )->get_status() );
-		$this->assertSame( 404, $this->call( 'GET', '/forms/wpforms/1/fields' )->get_status() );
+		$this->assertSame( 404, $this->call( 'GET', '/forms/fluentforms/1/fields' )->get_status() );
 	}
 
 	public function test_roles_are_refused(): void {

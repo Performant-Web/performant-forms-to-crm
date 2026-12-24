@@ -34,7 +34,7 @@ ROOT="${DEV_ROOT:-$TOOLS}"
 ROOT="$(cd "$ROOT" && pwd)"
 cd "$ROOT"
 
-KEYS="DEV_IMAGE_TAG DB_IMAGE WP_PORT CONTACT_FORM_7 FLUENT_FORMS WOOCOMMERCE MULTISITE QUERY_MONITOR"
+KEYS="DEV_IMAGE_TAG DB_IMAGE WP_PORT CONTACT_FORM_7 FLUENT_FORMS WPFORMS WOOCOMMERCE MULTISITE QUERY_MONITOR"
 STATE="${DEV_STATE:-$ROOT/.dev.state}"
 REPO=Performant-Web/performant-forms-to-crm
 PLUGIN=/var/www/html/wp-content/plugins/performant-forms-to-crm
@@ -139,7 +139,7 @@ settings() {
 		[ -n "${!k:-}" ] || die "$k has no value (.dev.env sets every key)"
 	done
 	local s
-	for s in CONTACT_FORM_7 FLUENT_FORMS WOOCOMMERCE MULTISITE QUERY_MONITOR; do
+	for s in CONTACT_FORM_7 FLUENT_FORMS WPFORMS WOOCOMMERCE MULTISITE QUERY_MONITOR; do
 		case "${!s}" in on | off) ;; *) die "$s is on or off" ;; esac
 	done
 	# WordPress multisite doesn't accept a port in the site address.
@@ -273,6 +273,9 @@ install_site() {
 	if [ "$FLUENT_FORMS" = on ]; then
 		wpcli plugin install fluentform --activate "${network[@]}" >/dev/null || die "couldn't install Fluent Forms (it needs downloads.wordpress.org)"
 	fi
+	if [ "$WPFORMS" = on ]; then
+		wpcli plugin install wpforms-lite --activate "${network[@]}" >/dev/null || die "couldn't install WPForms Lite (it needs downloads.wordpress.org)"
+	fi
 	if [ "$WOOCOMMERCE" = on ]; then
 		wpcli plugin install woocommerce --activate "${network[@]}" >/dev/null || die "couldn't install WooCommerce (it needs downloads.wordpress.org)"
 	fi
@@ -305,7 +308,7 @@ cmd_up() {
 	settings "$@"
 	command -v docker >/dev/null || die "Docker isn't installed"
 	save_state
-	echo "Starting: cm-dev:$(image_ref), ${DB_IMAGE}, Contact Form 7 ${CONTACT_FORM_7}, Fluent Forms ${FLUENT_FORMS}, WooCommerce ${WOOCOMMERCE}, multisite ${MULTISITE}, Query Monitor ${QUERY_MONITOR}"
+	echo "Starting: cm-dev:$(image_ref), ${DB_IMAGE}, Contact Form 7 ${CONTACT_FORM_7}, Fluent Forms ${FLUENT_FORMS}, WPForms ${WPFORMS}, WooCommerce ${WOOCOMMERCE}, multisite ${MULTISITE}, Query Monitor ${QUERY_MONITOR}"
 	dc up -d --wait --quiet-pull
 	# The image's entrypoint copies WordPress into place as it starts.
 	wait_for 60 "WordPress's files" dc exec -T wp test -f /var/www/html/wp-config.php

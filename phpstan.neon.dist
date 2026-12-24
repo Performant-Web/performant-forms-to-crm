@@ -12,3 +12,4 @@ parameters:
 		- tests/phpstan-bootstrap.php
 		- tests/phpstan-cf7-stubs.php
 		- tests/phpstan-wpcli-stubs.php
+		- tests/phpstan-wpforms-stubs.php

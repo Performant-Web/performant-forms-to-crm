@@ -129,12 +129,12 @@ class EntriesTableTest extends WP_UnitTestCase {
 	public function test_an_inactive_plugin_shows_its_name_not_its_source() {
 		// Contact Form 7 is loaded in this suite, so its inactive label is checked through Forms::label().
 		$this->assertSame( 'Contact Form 7', Forms::label( 'cf7' ) );
-		$this->assertSame( 'wpforms', Forms::label( 'wpforms' ) );
+		$this->assertSame( 'gravityforms', Forms::label( 'gravityforms' ) );
 
 		// A source outside Forms::KNOWN has no plugin to name, so the raw source is shown.
 		Entries::insert(
 			array(
-				'source'     => 'wpforms',
+				'source'     => 'gravityforms',
 				'form_id'    => 7,
 				'created'    => gmdate( 'Y-m-d H:i:s' ),
 				'status'     => 'failed',
@@ -148,7 +148,7 @@ class EntriesTableTest extends WP_UnitTestCase {
 			)
 		);
 		$html = $this->html();
-		$this->assertStringContainsString( 'wpforms (inactive)', $html );
+		$this->assertStringContainsString( 'gravityforms (inactive)', $html );
 	}
 
 	public function test_skipped_rows_show_a_dash_for_the_email() {
@@ -197,6 +197,6 @@ class EntriesTableTest extends WP_UnitTestCase {
 			$wpdb->queries,
 			static fn( $query ) => 1 === preg_match( '/Performant\\\\FormsToCrm\\\\(?!Tests\\\\)/', (string) $query[2] ) && false === strpos( (string) $query[2], 'ActionScheduler' ) // Action Scheduler (Fluent Forms bundles it) is not ours to budget.
 		);
-		$this->assertLessThanOrEqual( 12, count( $ours ) );
+		$this->assertLessThanOrEqual( 12, count( $ours ), "Our queries:\n" . implode( "\n", array_map( static fn( $query ) => $query[0] . ' <- ' . $query[2], $ours ) ) );
 	}
 }

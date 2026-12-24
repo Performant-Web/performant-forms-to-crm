@@ -10,6 +10,7 @@ namespace Performant\FormsToCrm;
 use Performant\FormsToCrm\Integrations\ContactForm7;
 use Performant\FormsToCrm\Integrations\FluentForms;
 use Performant\FormsToCrm\Integrations\Integration;
+use Performant\FormsToCrm\Integrations\WPForms;
 
 /**
  * Knows which integrations have their plugin active. An inactive plugin's integration class is never loaded.
@@ -17,11 +18,12 @@ use Performant\FormsToCrm\Integrations\Integration;
 final class Forms {
 
 	/**
-	 * Source => [ integration class, the constant that shows the plugin is loaded ]. WPForms comes in milestone 3.
+	 * Source => [ integration class, the constant that shows the plugin is loaded ].
 	 */
 	private const KNOWN = array(
 		'cf7'         => array( ContactForm7::class, 'WPCF7_VERSION' ),
 		'fluentforms' => array( FluentForms::class, 'FLUENTFORM_VERSION' ),
+		'wpforms'     => array( WPForms::class, 'WPFORMS_VERSION' ),
 	);
 
 	/**

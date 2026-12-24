@@ -25,3 +25,12 @@ Left out of the fields offered: basetypes `file`, `submit`, `captchac`, `captcha
 Inputs are read from the form's JSON (containers hold `columns[].fields`), not through Fluent Forms' PHP classes, so only the stable table layout is relied on. A name input arrives as an array of `first_name`, `middle_name`, `last_name`; the reader joins the non-empty parts with a space.
 
 Left out of the fields offered: `input_file`, `input_image`, `input_password`, `payment_method`, `custom_payment_component`, `multi_payment_component`, `subscription_payment_component`, `item_quantity_component`, `payment_summary_component`, `payment_coupon`, `recaptcha`, `hcaptcha`, `turnstile`, and the layout-only elements `section_break`, `custom_html`, `container`, `form_step`, `shortcode`, `action_hook`, `custom_submit_button`, `save_progress_button`, `accordion`.
+## WPForms (2.0.6, Lite)
+
+| What we use | Confirmed in |
+| --- | --- |
+| `WPFORMS_VERSION` (plugin is loaded) | `wpforms.php` |
+| Post type `wpforms`; the form's `post_content` decoded with `wpforms_decode()`, whose `fields` array is keyed by field id (each item has `id`, `type`, `label`) | `includes/functions/forms.php`, `includes/class-form.php` (we read the post directly: `WPForms_Form_Handler::get()` checks the current user's capability, which a visitor's request lacks) |
+| `do_action( 'wpforms_process_complete', $fields, $entry, $form_data, $entry_id )`; `$fields` is keyed by field id, each item with `value`; `$form_data['id']` is the form | `includes/class-process.php`, in `process_complete()`, called from `process()` only when there are no errors and the entry is not marked as spam (a spam entry that is stored gets `wpforms_process_anti_spam_entry_marked_as_spam` instead); the hook also fires in Lite, with `$entry_id` 0 |
+
+Left out of the fields offered: types `file-upload`, `camera`, `signature`, `password`, `payment-single`, `payment-multiple`, `payment-checkbox`, `payment-select`, `payment-total`, `payment-coupon`, `credit-card`, `stripe-credit-card`, `paypal-commerce`, `square`, `authorize_net`, `captcha`, and the layout-only `divider`, `html`, `content`, `pagebreak`, `entry-preview`, `layout`, `repeater`, `internal-information`. Consent: `checkbox` and `gdpr-checkbox`.

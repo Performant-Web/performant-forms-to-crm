@@ -29,9 +29,12 @@ $perfcrm_cf7 = dirname( __DIR__, 3 ) . '/contact-form-7/wp-contact-form-7.php';
 // Fluent Forms (bin/dev up with FLUENT_FORMS=on, the default).
 $perfcrm_fluent = dirname( __DIR__, 3 ) . '/fluentform/fluentform.php';
 
+// WPForms Lite (bin/dev up with WPFORMS=on, the default).
+$perfcrm_wpforms = dirname( __DIR__, 3 ) . '/wpforms-lite/wpforms.php';
+
 tests_add_filter(
 	'muplugins_loaded',
-	static function () use ( $perfcrm_woocommerce, $perfcrm_cf7, $perfcrm_fluent ) {
+	static function () use ( $perfcrm_woocommerce, $perfcrm_cf7, $perfcrm_fluent, $perfcrm_wpforms ) {
 		// The dev-only CRM lab (SPEC §12): recorded HubSpot answers, a mail switch and the test clock.
 		require_once dirname( __DIR__ ) . '/e2e/fixtures/crm-lab.php';
 		if ( file_exists( $perfcrm_cf7 ) ) {
@@ -39,6 +42,9 @@ tests_add_filter(
 		}
 		if ( file_exists( $perfcrm_fluent ) ) {
 			require $perfcrm_fluent;
+		}
+		if ( file_exists( $perfcrm_wpforms ) ) {
+			require $perfcrm_wpforms;
 		}
 		if ( file_exists( $perfcrm_woocommerce ) ) {
 			require $perfcrm_woocommerce;
