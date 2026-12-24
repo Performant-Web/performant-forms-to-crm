@@ -31,12 +31,43 @@ class FluentFormsTest extends WP_UnitTestCase {
 	 */
 	private array $calls = array();
 
+	/**
+	 * Fluent Forms rows this test wrote, by table, so tear_down() removes them even when an assertion fails.
+	 *
+	 * @var array<string, int[]>
+	 */
+	private array $written = array();
+
+	/**
+	 * Whether this test created our real tables; those commit, so tear_down() must drop their rows.
+	 *
+	 * @var bool
+	 */
+	private bool $real_tables = false;
+
 	public function set_up() {
 		parent::set_up();
 		if ( ! defined( 'FLUENTFORM_VERSION' ) ) {
 			$this->markTestSkipped( 'Fluent Forms is not active.' );
 		}
 		$this->calls = array();
+	}
+
+	/**
+	 * Removes what this test committed. The suite rolls back everything else.
+	 */
+	public function tear_down() {
+		global $wpdb;
+		foreach ( $this->written as $table => $ids ) {
+			foreach ( $ids as $id ) {
+				$wpdb->delete( $table, array( 'id' => $id ) );
+			}
+		}
+		if ( $this->real_tables ) {
+			Entries::delete_all();
+			$this->remove_our_options();
+		}
+		parent::tear_down();
 	}
 
 	/**
@@ -63,8 +94,9 @@ class FluentFormsTest extends WP_UnitTestCase {
 	 */
 	private function make_form( string $title, array $fields, string $status = 'published' ): int {
 		global $wpdb;
+		$table = $wpdb->prefix . 'fluentform_forms';
 		$wpdb->insert(
-			$wpdb->prefix . 'fluentform_forms',
+			$table,
 			array(
 				'title'       => $title,
 				'status'      => $status,
@@ -73,6 +105,7 @@ class FluentFormsTest extends WP_UnitTestCase {
 				'updated_at'  => current_time( 'mysql' ),
 			)
 		);
+		$this->written[ $table ][] = (int) $wpdb->insert_id;
 		return (int) $wpdb->insert_id;
 	}
 
@@ -84,8 +117,9 @@ class FluentFormsTest extends WP_UnitTestCase {
 	 */
 	private function make_submission( int $form_id, string $status = 'unread' ): int {
 		global $wpdb;
+		$table = $wpdb->prefix . 'fluentform_submissions';
 		$wpdb->insert(
-			$wpdb->prefix . 'fluentform_submissions',
+			$table,
 			array(
 				'form_id'    => $form_id,
 				'response'   => '{}',
@@ -94,6 +128,7 @@ class FluentFormsTest extends WP_UnitTestCase {
 				'updated_at' => current_time( 'mysql' ),
 			)
 		);
+		$this->written[ $table ][] = (int) $wpdb->insert_id;
 		return (int) $wpdb->insert_id;
 	}
 
@@ -225,6 +260,7 @@ class FluentFormsTest extends WP_UnitTestCase {
 
 	public function test_a_mapped_submission_makes_one_queued_row_and_no_request(): void {
 		global $wpdb;
+		$this->real_tables = true;
 		$this->use_real_tables();
 		delete_option( 'perfcrm_db_version' );
 		Lifecycle::ensure_installed();
@@ -277,7 +313,5 @@ class FluentFormsTest extends WP_UnitTestCase {
 		$this->assertSame( 'fluentforms', $rows[0]['source'] );
 		$this->assertSame( '{"names":"Ada Lovelace"}', $rows[0]['payload'] );
 		$this->assertSame( array(), perfcrm_lab_requests() );
-		Entries::delete_all();
-		$this->remove_our_options();
 	}
 }
