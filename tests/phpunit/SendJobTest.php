@@ -332,4 +332,13 @@ class SendJobTest extends WP_UnitTestCase {
 		$this->assertNull( $next );
 		$this->assertNull( Jobs::next_run( SendJob::NAME ) );
 	}
+
+	public function test_a_pipedrive_403_schedules_one_run_at_the_pause_end(): void {
+		$this->use_pipedrive();
+		$this->queue_many( 2 );
+		$this->answers( '403' );
+		$this->run_job();
+		$this->assertCount( 1, $this->requests() );
+		$this->assertSame( $this->paused_until(), Jobs::next_run( SendJob::NAME ) );
+	}
 }

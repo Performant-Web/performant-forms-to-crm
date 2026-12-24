@@ -355,4 +355,111 @@ class ConnectionTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'connection', $log );
 		$this->assertStringNotContainsString( self::TOKEN, $log );
 	}
+
+	/**
+	 * Connect Pipedrive.
+	 *
+	 * @param array<string, mixed> $extra More parameters.
+	 */
+	private function connect_pipedrive( array $extra = array() ): WP_REST_Response {
+		return $this->connect(
+			$extra + array(
+				'crm'     => 'pipedrive',
+				'company' => 'acme',
+			)
+		);
+	}
+
+	public function test_pipedrive_connect_stores_the_company_with_two_requests(): void {
+		$response = $this->connect_pipedrive();
+
+		$this->assertSame( 200, $response->get_status() );
+		$this->assertMatchesRegularExpression( '/^Connected to Pipedrive\. \d+ contact fields found\.$/', $response->get_data()['message'] );
+		$this->assertSame( 'acme', get_option( 'perfcrm_connection' )['company'] );
+		$this->assertSame( 'pipedrive', Connection::crm() );
+		$this->assertSame( self::TOKEN, get_option( 'perfcrm_token' ) );
+		$requests = perfcrm_lab_requests();
+		$this->assertCount( 2, $requests );
+		foreach ( $requests as $request ) {
+			$this->assertSame( 'acme.pipedrive.com', $request['host'] );
+		}
+	}
+
+	public function test_a_bad_company_is_refused_without_a_request(): void {
+		foreach ( array( 'acme.evil.com', 'Acme_1', '' ) as $company ) {
+			$response = $this->connect_pipedrive( array( 'company' => $company ) );
+			$this->assertSame( 400, $response->get_status(), $company );
+			$this->assertSame( 'Enter the company address: the part before .pipedrive.com, in lower-case letters, digits and hyphens.', $response->as_error()->get_error_message() );
+		}
+		$this->assertSame( array(), perfcrm_lab_requests() );
+		$this->assert_nothing_stored();
+	}
+
+	/**
+	 * F1's table for Pipedrive.
+	 *
+	 * @return array<string, array{string, string}>
+	 */
+	public static function pipedrive_failures(): array {
+		return array(
+			'401'     => array( '401', 'Pipedrive rejected this token. Copy it again from Pipedrive; it may have been rotated or deleted.' ),
+			'402'     => array( '402', 'Pipedrive says this company account is not open (a trial may have ended).' ),
+			'404'     => array( '404', 'No Pipedrive company was found at acme.pipedrive.com. Check the company address.' ),
+			'429'     => array( '429', 'Pipedrive is limiting requests right now. Try again in a minute.' ),
+			'500'     => array( '500', 'Could not reach Pipedrive: 500.' ),
+			'timeout' => array( 'timeout', 'Could not reach Pipedrive: cURL error 28: Operation timed out.' ),
+		);
+	}
+
+	/**
+	 * Each failed Pipedrive answer shows its message and stores nothing.
+	 *
+	 * @dataProvider pipedrive_failures
+	 *
+	 * @param string $answer  The lab's answer.
+	 * @param string $message F1's message.
+	 */
+	public function test_a_failed_pipedrive_connect_stores_nothing( string $answer, string $message ): void {
+		perfcrm_lab_set( array( 'queue' => array( $answer ) ) );
+		$response = $this->connect_pipedrive();
+
+		$this->assertSame( 502, $response->get_status() );
+		$this->assertSame( $message, $response->as_error()->get_error_message() );
+		$this->assert_nothing_stored();
+	}
+
+	public function test_a_switch_to_pipedrive_needs_confirming_and_then_deletes(): void {
+		$this->seed( 'hubspot', 2, 3 );
+		$response = $this->connect_pipedrive();
+		$this->assertSame( 409, $response->get_status() );
+		$data = $response->as_error()->get_error_data();
+		$this->assertSame( 'hubspot', $data['old_crm'] );
+		$this->assertSame( 2, $data['mappings'] );
+		$this->assertSame( 3, $data['entries'] );
+		$this->assertSame( array(), perfcrm_lab_requests() );
+
+		perfcrm_lab_set( array( 'queue' => array( '401' ) ) );
+		$this->assertSame( 502, $this->connect_pipedrive( array( 'confirm_switch' => true ) )->get_status() );
+		$this->assertCount( 2, get_option( 'perfcrm_mappings' ) );
+		$this->assertSame( 3, Entries::count_undelivered() );
+
+		perfcrm_lab_set( array( 'queue' => array() ) );
+		$this->assertSame( 200, $this->connect_pipedrive( array( 'confirm_switch' => true ) )->get_status() );
+		$this->assertFalse( get_option( 'perfcrm_mappings' ) );
+		$this->assertSame( array(), Entries::count_by_status() );
+		$this->assertSame( 'pipedrive', Connection::crm() );
+	}
+
+	public function test_pipedrive_refresh_402_breaks_with_account_and_403_does_not(): void {
+		$this->connect_pipedrive();
+		perfcrm_lab_set( array( 'queue' => array( '403' ) ) );
+		$this->assertSame( 502, $this->call( 'POST', '/fields/refresh' )->get_status() );
+		$this->assertTrue( Connection::is_connected() );
+
+		perfcrm_lab_set( array( 'queue' => array( '402' ) ) );
+		$this->assertSame( 502, $this->call( 'POST', '/fields/refresh' )->get_status() );
+		$connection = get_option( 'perfcrm_connection' );
+		$this->assertSame( 'broken', $connection['state'] );
+		$this->assertSame( 'account', $connection['reason'] );
+	}
 }

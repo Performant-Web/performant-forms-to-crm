@@ -13,6 +13,8 @@ use Performant\FormsToCrm\Core\Jobs;
 use Performant\FormsToCrm\Crm\Client;
 use Performant\FormsToCrm\Crm\Fields;
 use Performant\FormsToCrm\Crm\HubSpot;
+use Performant\FormsToCrm\Crm\Pipedrive;
+use InvalidArgumentException;
 use WP_Error;
 
 /**
@@ -87,10 +89,24 @@ final class Connection {
 	/**
 	 * The client for a CRM name.
 	 *
-	 * @param string $crm The CRM's name.
+	 * @param string $crm     The CRM's name.
+	 * @param string $company Pipedrive's company address; the stored one when empty.
 	 */
-	public static function client( string $crm ): ?Client {
-		return HubSpot::NAME === $crm ? new HubSpot() : null;
+	public static function client( string $crm, string $company = '' ): ?Client {
+		if ( HubSpot::NAME === $crm ) {
+			return new HubSpot();
+		}
+		if ( Pipedrive::NAME !== $crm ) {
+			return null;
+		}
+		if ( '' === $company ) {
+			$company = (string) ( self::get()['company'] ?? '' );
+		}
+		try {
+			return new Pipedrive( $company );
+		} catch ( InvalidArgumentException $e ) {
+			return null;
+		}
 	}
 
 	/**
@@ -99,15 +115,19 @@ final class Connection {
 	 * @param string $crm            The CRM's name.
 	 * @param string $token          The pasted token.
 	 * @param bool   $confirm_switch Whether the owner agreed to delete another CRM's mappings and entries.
+	 * @param string $company        Pipedrive's company address, as typed.
 	 * @return array<string, mixed>|WP_Error
 	 */
-	public static function connect( string $crm, string $token, bool $confirm_switch ): array|WP_Error {
-		$client = self::client( $crm );
-		if ( null === $client ) {
-			return self::bad_input( __( 'Choose HubSpot.', 'performant-forms-to-crm' ) );
+	public static function connect( string $crm, string $token, bool $confirm_switch, string $company = '' ): array|WP_Error {
+		if ( HubSpot::NAME !== $crm && Pipedrive::NAME !== $crm ) {
+			return self::bad_input( __( 'Choose HubSpot or Pipedrive.', 'performant-forms-to-crm' ) );
 		}
 		if ( 1 !== preg_match( self::TOKEN_PATTERN, $token ) ) {
 			return self::bad_input( __( 'The token should be 20 to 300 characters, without spaces. Copy it again.', 'performant-forms-to-crm' ) );
+		}
+		$client = self::client( $crm, $company );
+		if ( null === $client ) {
+			return self::bad_input( __( 'Enter the company address: the part before .pipedrive.com, in lower-case letters, digits and hyphens.', 'performant-forms-to-crm' ) );
 		}
 		$switch = self::switch_counts( $crm );
 		if ( null !== $switch && ! $confirm_switch ) {
@@ -123,7 +143,7 @@ final class Connection {
 			'crm'          => $crm,
 			'state'        => 'connected',
 			'reason'       => null,
-			'company'      => null,
+			'company'      => Pipedrive::NAME === $crm ? $company : null,
 			'connected_at' => Clock::mysql(),
 		);
 		$fields     = $client->fetch_fields( $token, $connection );
@@ -185,8 +205,15 @@ final class Connection {
 			$broken = array(
 				401 => 'token',
 				403 => 'scope',
+				402 => 'account',
 			);
 			$code   = (int) ( $data['code'] ?? 0 );
+			if ( 403 === $code && Pipedrive::NAME === $connection['crm'] ) {
+				return $fields;
+			}
+			if ( 402 === $code && Pipedrive::NAME !== $connection['crm'] ) {
+				return $fields;
+			}
 			if ( isset( $broken[ $code ] ) ) {
 				self::set_broken( $broken[ $code ] );
 			}
