@@ -15,6 +15,11 @@ final class Privacy {
 	const POLICY_NAME = 'Performant Forms to CRM';
 
 	/**
+	 * The admin files that show WordPress's suggested privacy-policy text.
+	 */
+	const POLICY_SCREENS = array( 'privacy-policy-guide.php', 'options-privacy.php', 'privacy.php' );
+
+	/**
 	 * Register the exporter, the eraser and the policy text.
 	 *
 	 * @param string                                                                       $key         The tools' key.
@@ -46,10 +51,20 @@ final class Privacy {
 		add_action(
 			'admin_init',
 			static function () use ( $declaration ) {
-				if ( function_exists( 'wp_add_privacy_policy_content' ) ) {
+				if ( self::policy_is_read() && function_exists( 'wp_add_privacy_policy_content' ) ) {
 					wp_add_privacy_policy_content( self::POLICY_NAME, (string) call_user_func( $declaration['policy'] ) );
 				}
 			}
 		);
+	}
+
+	/**
+	 * Whether WordPress can read the policy text on this admin request: on the screens that show it, and on
+	 * any screen once the site has a privacy-policy page (WordPress then compares the text on each load).
+	 * Building it reads options that are not autoloaded, which no other admin screen should pay for.
+	 */
+	private static function policy_is_read(): bool {
+		global $pagenow;
+		return in_array( $pagenow, self::POLICY_SCREENS, true ) || 0 !== (int) get_option( 'wp_page_for_privacy_policy' );
 	}
 }

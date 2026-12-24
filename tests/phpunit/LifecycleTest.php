@@ -134,6 +134,25 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $this->our_cron_hooks() );
 	}
 
+	public function test_uninstall_leaves_no_action_scheduler_group_actions_or_logs_of_ours() {
+		global $wpdb;
+		if ( ! function_exists( 'as_schedule_single_action' ) ) {
+			$this->markTestSkipped( 'Action Scheduler is not loaded (it is, with Fluent Forms active).' );
+		}
+		Lifecycle::activate();
+		$id = as_schedule_single_action( time() + 60, 'perfcrm_job_send', array(), 'perfcrm' );
+		$this->assertNotSame( 0, $id );
+		$other = as_schedule_single_action( time() + 60, 'someone_elses_job', array(), 'someone-else' );
+
+		Lifecycle::uninstall();
+
+		$groups  = $wpdb->prefix . 'actionscheduler_groups';
+		$actions = $wpdb->prefix . 'actionscheduler_actions';
+		$this->assertSame( array(), $wpdb->get_col( "SELECT slug FROM {$groups} WHERE slug = 'perfcrm'" ) );
+		$this->assertSame( array(), $wpdb->get_col( $wpdb->prepare( "SELECT action_id FROM {$actions} WHERE action_id = %d", $id ) ) );
+		$this->assertNotSame( array(), $wpdb->get_col( $wpdb->prepare( "SELECT action_id FROM {$actions} WHERE action_id = %d", $other ) ), 'Another plugin\'s action stays.' );
+	}
+
 	public function test_uninstall_with_keep_settings_keeps_only_the_mappings_the_settings_and_that_choice() {
 		Lifecycle::activate();
 		$this->add_every_option();

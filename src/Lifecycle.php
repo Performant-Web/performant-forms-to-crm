@@ -220,6 +220,31 @@ final class Lifecycle {
 		if ( function_exists( 'as_unschedule_all_actions' ) ) {
 			as_unschedule_all_actions( '', array(), self::ACTION_GROUP );
 		}
+		self::delete_action_group();
+	}
+
+	/**
+	 * Delete our Action Scheduler group with its actions and their logs: unscheduling only cancels the
+	 * actions, and nothing of ours may stay after uninstall (QUALITY §3.1). Reads the tables directly, so
+	 * it works when the plugin that loads Action Scheduler is gone; nothing of anyone else's is touched.
+	 */
+	private static function delete_action_group(): void {
+		global $wpdb;
+		$groups = $wpdb->prefix . 'actionscheduler_groups';
+		if ( $groups !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $groups ) ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A one-off check at uninstall.
+			return;
+		}
+		$group = (int) $wpdb->get_var( $wpdb->prepare( "SELECT group_id FROM {$groups} WHERE slug = %s", self::ACTION_GROUP ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- A one-off read at uninstall.
+		if ( 0 === $group ) {
+			return;
+		}
+		$actions = $wpdb->prefix . 'actionscheduler_actions';
+		$logs    = $wpdb->prefix . 'actionscheduler_logs';
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Action Scheduler has no call to delete a group; our own rows, once, at uninstall.
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$logs} WHERE action_id IN ( SELECT action_id FROM {$actions} WHERE group_id = %d )", $group ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$actions} WHERE group_id = %d", $group ) );
+		$wpdb->query( $wpdb->prepare( "DELETE FROM {$groups} WHERE group_id = %d", $group ) );
+		// phpcs:enable
 	}
 
 	/**
