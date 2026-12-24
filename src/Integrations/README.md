@@ -22,6 +22,12 @@ Left out of the fields offered: basetypes `file`, `submit`, `captchac`, `captcha
 | `do_action( 'fluentform/submission_inserted', $insertId, $formData, $form )`; `$formData` is keyed by `attributes.name` | `app/Services/Form/SubmissionHandlerService.php`, in `processSubmissionData()` |
 | Spam | `handleSubmission()` stores a spam submission with `status` `spam` and, unless a spam setting skips processing, still reaches the hook; we skip those by the stored status |
 
+Read on 2026-12-24 against the installed 7.0.1 (`WP_PLUGIN_DIR/fluentform`, `FLUENTFORM_VERSION` = 7.0.1), and the live dev database's `DESCRIBE`:
+- `fluentform_forms` has `id`, `title`, `status`, `form_fields` (`database/Migrations/Forms.php`). `fluentform_submissions` has `id`, `form_id`, `status`, `response` (`DESCRIBE` on the dev database).
+- A new form's `status` is `published` (`app/Models/Form.php`, the default). The migration's column default is `Draft`, so a form stored as `Draft` is not listed. We list only `published`.
+- Posted values are keyed by `attributes.name` (`app/Services/Parser/Extractor.php`). A container holds `columns[].fields` (`app/Modules/Form/Form.php`).
+- Each element name in the two lists above is found in the installed source (`app/`), so the exclusions name real elements. We did not enumerate every element type the plugin has.
+
 Inputs are read from the form's JSON (containers hold `columns[].fields`), not through Fluent Forms' PHP classes, so only the stable table layout is relied on. A name input arrives as an array of `first_name`, `middle_name`, `last_name`; the reader joins the non-empty parts with a space.
 
 Left out of the fields offered: `input_file`, `input_image`, `input_password`, `payment_method`, `custom_payment_component`, `multi_payment_component`, `subscription_payment_component`, `item_quantity_component`, `payment_summary_component`, `payment_coupon`, `recaptcha`, `hcaptcha`, `turnstile`, and the layout-only elements `section_break`, `custom_html`, `container`, `form_step`, `shortcode`, `action_hook`, `custom_submit_button`, `save_progress_button`, `accordion`.
