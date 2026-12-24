@@ -88,4 +88,36 @@ class FieldsTest extends WP_UnitTestCase {
 		$this->assertSame( 'Full name (split into first and last name)', Fields::mappable()[1]['label'] );
 		$this->assertCount( 1, Fields::stored() );
 	}
+
+	public function test_pipedrive_offers_built_ins_and_text_and_phone_custom_fields(): void {
+		$keys = array();
+		foreach ( array( 'page1', 'page2' ) as $page ) {
+			$answer = json_decode( (string) file_get_contents( dirname( __DIR__ ) . "/e2e/fixtures/crm-lab/pipedrive/person-fields-{$page}-derived.json" ), true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local fixture.
+			foreach ( Fields::from_pipedrive( $answer['body']['data'] ) as $field ) {
+				$keys[ $field['key'] ] = $field['builtin'];
+			}
+		}
+		$this->assertSame(
+			array(
+				'name'             => true,
+				'first_name'       => true,
+				'last_name'        => true,
+				'phone'            => true,
+				'lab_varchar'      => false,
+				'lab_varchar_auto' => false,
+				'lab_text'         => false,
+				'lab_phone'        => false,
+			),
+			$keys
+		);
+	}
+
+	public function test_pipedrive_never_offers_email(): void {
+		$item = array(
+			'key'        => 'email',
+			'name'       => 'Email',
+			'field_type' => 'varchar',
+		);
+		$this->assertSame( array(), Fields::from_pipedrive( array( $item, 'junk' ) ) );
+	}
 }
