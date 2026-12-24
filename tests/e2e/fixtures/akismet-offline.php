@@ -16,7 +16,8 @@ add_filter(
 		if ( false === strpos( (string) $url, 'akismet.com' ) ) {
 			return $pre;
 		}
-		$sent    = wp_json_encode( $args['body'] ?? '' );
+		$body    = $args['body'] ?? '';
+		$sent    = is_string( $body ) ? urldecode( $body ) : (string) wp_json_encode( $body );
 		$is_spam = false !== strpos( (string) $url, 'comment-check' ) && false !== strpos( (string) $sent, 'akismet-guaranteed-spam' );
 		return array(
 			'headers'  => array(),

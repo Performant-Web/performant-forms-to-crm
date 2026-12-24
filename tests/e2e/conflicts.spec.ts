@@ -16,6 +16,10 @@ const CF7_FORM = '<label>Name [text* your-name akismet:author]</label>\n<label>E
 
 /** Activate a conflict plugin and prove it is active: a spec that ran without it would pass for the wrong reason. */
 function activate( slug: string ): void {
+	// Without downloads.wordpress.org the plugin can't be installed. Say so (a skip, in the report) unless
+	// PERFCRM_REQUIRE_CONFLICT_PLUGINS is set, as the nightly run does where the network is there.
+	const installedHere = wpCli( `plugin is-installed ${ slug } && echo yes` ).includes( 'yes' );
+	test.skip( ! installedHere && ! process.env.PERFCRM_REQUIRE_CONFLICT_PLUGINS, `${ slug } could not be installed (no downloads.wordpress.org)` );
 	wpCli( `plugin activate ${ slug }` );
 	expect( wpCli( `plugin is-active ${ slug } && echo active` ), `${ slug } must be installed (the stack needs downloads.wordpress.org)` ).toContain( 'active' );
 }
@@ -150,7 +154,8 @@ test.describe( 'Plugin conflicts (SPEC §11)', () => {
 			const guest = await visitor( browser );
 			const status = await submitCf7( guest, cf7Page.url, 'akismet-guaranteed-spam', 'spam.visitor@example.com' );
 			await guest.context().close();
-			expect( status ).toBe( 'spam' );
+			const seen = wpCli( `eval 'echo get_option( "wordpress_api_key" ), " ", has_filter( "pre_http_request" ) ? "filtered" : "unfiltered", " ", class_exists( "Akismet" ) ? "akismet" : "no-akismet";'` );
+			expect( status, `Akismet offline fixture state: ${ seen }` ).toBe( 'spam' );
 			expect( rows() ).toHaveLength( 0 );
 			expect( hubspotRequests() ).toBe( 0 );
 		} finally {
