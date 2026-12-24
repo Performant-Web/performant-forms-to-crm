@@ -1,0 +1,5 @@
+{
+	"code": 403,
+	"headers": { "content-type": "application/json;charset=utf-8" },
+	"body": { "success": false, "error": "Forbidden", "error_info": "The token's user may not use this resource", "data": null }
+}

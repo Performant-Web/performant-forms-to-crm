@@ -1,0 +1,5 @@
+{
+	"code": 402,
+	"headers": { "content-type": "application/json;charset=utf-8" },
+	"body": { "success": false, "error": "Payment required", "error_info": "This account's plan does not include the request", "data": null }
+}

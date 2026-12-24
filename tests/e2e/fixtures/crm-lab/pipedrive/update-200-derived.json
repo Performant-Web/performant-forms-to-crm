@@ -1,0 +1,5 @@
+{
+	"code": 200,
+	"headers": { "content-type": "application/json;charset=utf-8" },
+	"body": { "success": true, "data": { "id": 77, "name": "Lab Person", "emails": [ "lab@example.com" ] } }
+}

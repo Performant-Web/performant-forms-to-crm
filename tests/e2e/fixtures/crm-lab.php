@@ -5,7 +5,8 @@
  * Playwright specs copy this file into wp-content/mu-plugins and remove it afterwards;
  * tests/phpunit/bootstrap.php requires it. It answers HubSpot's calls from recorded files in
  * crm-lab/hubspot/, lets no other host through, logs every request (never header values),
- * can make wp_mail fail and can move the product's clock.
+ * can make wp_mail fail and can move the product's clock. It answers Pipedrive's calls for
+ * acme.pipedrive.com from crm-lab/pipedrive/ and answers any other *.pipedrive.com host 404.
  *
  * Control file wp-content/perfcrm-lab.json, read on each request:
  * `queue` (answer names, one consumed per HubSpot call), `mail_fails` (bool), `clock_offset` (seconds).
@@ -110,19 +111,29 @@ function perfcrm_lab_apply_clock(): void {
 }
 
 /**
- * The answer name for a HubSpot call: the next queued one, or the route's default.
+ * The answer name for a call: the next queued one (the queue is shared by both CRMs), or the default.
+ *
+ * @param string $default The route's answer when the queue is empty.
+ * @return string
+ */
+function perfcrm_lab_next_name( string $default ): string {
+	$settings = perfcrm_lab_read();
+	if ( empty( $settings['queue'] ) ) {
+		return $default;
+	}
+	$name = (string) array_shift( $settings['queue'] );
+	perfcrm_lab_write( $settings );
+	return preg_replace( '/[^a-z0-9-]/', '', $name );
+}
+
+/**
+ * HubSpot's default answer for a route.
  *
  * @param string $method HTTP method.
  * @param string $path   URL path.
  * @return string
  */
-function perfcrm_lab_next_answer( string $method, string $path ): string {
-	$settings = perfcrm_lab_read();
-	if ( ! empty( $settings['queue'] ) ) {
-		$name                = (string) array_shift( $settings['queue'] );
-		perfcrm_lab_write( $settings );
-		return preg_replace( '/[^a-z0-9-]/', '', $name );
-	}
+function perfcrm_lab_hubspot_default( string $method, string $path ): string {
 	$path = rtrim( $path, '/' );
 	if ( 'GET' === $method && '/crm/v3/properties/contacts' === $path ) {
 		return 'properties-200';
@@ -137,16 +148,84 @@ function perfcrm_lab_next_answer( string $method, string $path ): string {
 }
 
 /**
+ * Pipedrive's default answer for a route (the v2 API; SPEC §12).
+ *
+ * @param string $method HTTP method.
+ * @param string $path   URL path.
+ * @param string $query  URL query string.
+ * @return string
+ */
+function perfcrm_lab_pipedrive_default( string $method, string $path, string $query ): string {
+	$path = rtrim( $path, '/' );
+	parse_str( $query, $args );
+	if ( 'GET' === $method && '/api/v2/personFields' === $path ) {
+		return empty( $args['cursor'] ) ? 'person-fields-page1' : 'person-fields-page2';
+	}
+	if ( 'GET' === $method && '/api/v2/persons/search' === $path ) {
+		return 'search-none';
+	}
+	if ( 'POST' === $method && '/api/v2/persons' === $path ) {
+		return 'create-200';
+	}
+	if ( 'PATCH' === $method && 1 === preg_match( '#^/api/v2/persons/\d+$#', $path ) ) {
+		return 'update-200';
+	}
+	return '404';
+}
+
+/**
+ * Which folder and answer a call gets, or null for a host the lab refuses.
+ *
+ * A wrong company's address (`nope.pipedrive.com`) answers 404 and takes nothing from the queue.
+ *
+ * @param string $host   Host name, lower case.
+ * @param string $method HTTP method.
+ * @param string $path   URL path.
+ * @param string $query  URL query string.
+ * @return array{0: string, 1: string}|null
+ */
+function perfcrm_lab_route( string $host, string $method, string $path, string $query ): ?array {
+	if ( 'api.hubapi.com' === $host ) {
+		return array( 'hubspot', perfcrm_lab_next_name( perfcrm_lab_hubspot_default( $method, $path ) ) );
+	}
+	if ( 'acme.pipedrive.com' === $host ) {
+		return array( 'pipedrive', perfcrm_lab_next_name( perfcrm_lab_pipedrive_default( $method, $path, $query ) ) );
+	}
+	if ( str_ends_with( $host, '.pipedrive.com' ) ) {
+		return array( 'pipedrive', '404' );
+	}
+	return null;
+}
+
+/**
+ * The file that holds an answer: `<name>.json`, else `<name>-derived.json` (SPEC §12).
+ *
+ * @param string $folder CRM folder under crm-lab/.
+ * @param string $name   Answer name.
+ * @return string
+ */
+function perfcrm_lab_answer_file( string $folder, string $name ): string {
+	$dir = __DIR__ . '/crm-lab/' . $folder . '/';
+	foreach ( array( $name . '.json', $name . '-derived.json' ) as $file ) {
+		if ( is_readable( $dir . $file ) ) {
+			return $dir . $file;
+		}
+	}
+	return $dir . $name . '.json';
+}
+
+/**
  * A recorded answer in the shape pre_http_request wants.
  *
- * @param string $name Answer name.
+ * @param string $folder CRM folder under crm-lab/.
+ * @param string $name   Answer name.
  * @return array|WP_Error
  */
-function perfcrm_lab_response( string $name ) {
+function perfcrm_lab_response( string $folder, string $name ) {
 	if ( 'timeout' === $name ) {
 		return new WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out' );
 	}
-	$file   = __DIR__ . '/crm-lab/hubspot/' . $name . '.json';
+	$file   = perfcrm_lab_answer_file( $folder, $name );
 	$answer = is_readable( $file ) ? json_decode( (string) file_get_contents( $file ), true ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local fixture.
 	if ( ! is_array( $answer ) ) {
 		$answer = array(
@@ -184,10 +263,12 @@ add_filter(
 			'headers' => array_keys( (array) ( $args['headers'] ?? array() ) ),
 		);
 		file_put_contents( perfcrm_lab_log_path(), wp_json_encode( $line ) . "\n", FILE_APPEND | LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- a test-only log.
-		if ( 'api.hubapi.com' !== $host ) {
+		$query = (string) wp_parse_url( (string) $url, PHP_URL_QUERY );
+		$route = perfcrm_lab_route( $host, $line['method'], $path, $query );
+		if ( null === $route ) {
 			return new WP_Error( 'perfcrm_lab', 'The CRM lab allows no other host' );
 		}
-		return perfcrm_lab_response( perfcrm_lab_next_answer( $line['method'], $path ) );
+		return perfcrm_lab_response( $route[0], $route[1] );
 	},
 	10,
 	3

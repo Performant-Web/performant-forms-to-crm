@@ -83,6 +83,120 @@ class CrmLabTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'secret-token-value', (string) file_get_contents( perfcrm_lab_log_path() ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local test log.
 	}
 
+	/**
+	 * GET a Pipedrive URL with the token header the sender sends.
+	 *
+	 * @param string $url URL.
+	 * @return array|WP_Error
+	 */
+	private function pipedrive_get( string $url ) {
+		return wp_remote_get( $url, array( 'headers' => array( 'x-api-token' => 'secret-pipedrive-token' ) ) );
+	}
+
+	/**
+	 * The decoded JSON body of a response.
+	 *
+	 * @param array $response Response.
+	 * @return array
+	 */
+	private function body( array $response ): array {
+		return json_decode( wp_remote_retrieve_body( $response ), true );
+	}
+
+	/**
+	 * Every person field across both pages, as key => field type.
+	 *
+	 * @return array<string, string>
+	 */
+	private function person_field_types(): array {
+		$first  = $this->body( $this->pipedrive_get( 'https://acme.pipedrive.com/api/v2/personFields?limit=500' ) );
+		$second = $this->body( $this->pipedrive_get( 'https://acme.pipedrive.com/api/v2/personFields?limit=500&cursor=' . rawurlencode( $first['additional_data']['next_cursor'] ) ) );
+		$types  = array();
+		foreach ( array_merge( $first['data'], $second['data'] ) as $field ) {
+			$types[ $field['key'] ] = $field['field_type'];
+		}
+		return $types;
+	}
+
+	public function test_person_fields_come_in_two_pages(): void {
+		$first = $this->pipedrive_get( 'https://acme.pipedrive.com/api/v2/personFields?limit=500' );
+		$this->assertSame( 200, wp_remote_retrieve_response_code( $first ) );
+		$cursor = $this->body( $first )['additional_data']['next_cursor'];
+		$this->assertNotEmpty( $cursor );
+		$second = $this->pipedrive_get( 'https://acme.pipedrive.com/api/v2/personFields?limit=500&cursor=' . rawurlencode( $cursor ) );
+		$this->assertSame( 200, wp_remote_retrieve_response_code( $second ) );
+		$this->assertArrayNotHasKey( 'next_cursor', $this->body( $second )['additional_data'] );
+	}
+
+	public function test_person_fields_have_the_types_the_product_maps_and_skips(): void {
+		$types = $this->person_field_types();
+		foreach ( array( 'name', 'first_name', 'last_name', 'phone', 'email' ) as $builtin ) {
+			$this->assertArrayHasKey( $builtin, $types );
+		}
+		$this->assertSame( 'varchar', $types['lab_varchar'] );
+		$this->assertSame( 'varchar_auto', $types['lab_varchar_auto'] );
+		$this->assertSame( 'text', $types['lab_text'] );
+		$this->assertSame( 'phone', $types['lab_phone'] );
+		$this->assertSame( 'enum', $types['lab_enum'] );
+		$this->assertSame( 'date', $types['lab_date'] );
+		$this->assertSame( 'double', $types['lab_double'] );
+	}
+
+	public function test_search_finds_person_77_or_nobody(): void {
+		$url = 'https://acme.pipedrive.com/api/v2/persons/search?term=lab%40example.com&fields=email';
+		$this->assertSame( array(), $this->body( $this->pipedrive_get( $url ) )['data']['items'] );
+		perfcrm_lab_set( array( 'queue' => array( 'search-found' ) ) );
+		$this->assertSame( 77, $this->body( $this->pipedrive_get( $url ) )['data']['items'][0]['item']['id'] );
+	}
+
+	public function test_create_and_update_answer_person_77(): void {
+		$created = wp_remote_post( 'https://acme.pipedrive.com/api/v2/persons', array( 'body' => '{}' ) );
+		$this->assertSame( 200, wp_remote_retrieve_response_code( $created ) );
+		$this->assertSame( 77, $this->body( $created )['data']['id'] );
+		$updated = wp_remote_request(
+			'https://acme.pipedrive.com/api/v2/persons/77',
+			array(
+				'method' => 'PATCH',
+				'body'   => '{}',
+			)
+		);
+		$this->assertSame( 200, wp_remote_retrieve_response_code( $updated ) );
+		$this->assertSame( 77, $this->body( $updated )['data']['id'] );
+	}
+
+	public function test_pipedrive_queue_then_default(): void {
+		perfcrm_lab_set( array( 'queue' => array( '401', 'timeout' ) ) );
+		$first = $this->pipedrive_get( 'https://acme.pipedrive.com/api/v2/personFields' );
+		$this->assertSame( 401, wp_remote_retrieve_response_code( $first ) );
+		$this->assertSame( 'Invalid API token', $this->body( $first )['error'] );
+		$this->assertWPError( $this->pipedrive_get( 'https://acme.pipedrive.com/api/v2/personFields' ) );
+		$this->assertSame( 404, wp_remote_retrieve_response_code( $this->pipedrive_get( 'https://acme.pipedrive.com/api/v2/nothing' ) ) );
+	}
+
+	public function test_error_answers_say_success_false_and_why(): void {
+		foreach ( array( 400, 401, 402, 403, 404, 429, 500 ) as $code ) {
+			perfcrm_lab_set( array( 'queue' => array( (string) $code ) ) );
+			$response = $this->pipedrive_get( 'https://acme.pipedrive.com/api/v2/persons/search?term=x' );
+			$this->assertSame( $code, wp_remote_retrieve_response_code( $response ) );
+			$this->assertFalse( $this->body( $response )['success'] );
+			$this->assertNotEmpty( $this->body( $response )['error'] );
+		}
+	}
+
+	public function test_other_pipedrive_companies_answer_404_without_using_the_queue(): void {
+		perfcrm_lab_set( array( 'queue' => array( '401' ) ) );
+		$this->assertSame( 404, wp_remote_retrieve_response_code( $this->pipedrive_get( 'https://nope.pipedrive.com/api/v2/personFields' ) ) );
+		$this->assertSame( 401, wp_remote_retrieve_response_code( $this->pipedrive_get( 'https://acme.pipedrive.com/api/v2/personFields' ) ) );
+	}
+
+	public function test_pipedrive_log_has_host_and_path_but_no_token(): void {
+		$this->pipedrive_get( 'https://acme.pipedrive.com/api/v2/personFields?limit=500' );
+		$log = perfcrm_lab_requests();
+		$this->assertSame( 'acme.pipedrive.com', $log[0]['host'] );
+		$this->assertSame( '/api/v2/personFields', $log[0]['path'] );
+		$this->assertStringNotContainsString( 'secret-pipedrive-token', (string) file_get_contents( perfcrm_lab_log_path() ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local test log.
+	}
+
 	public function test_mail_fails(): void {
 		perfcrm_lab_set( array( 'mail_fails' => true ) );
 		$this->assertFalse( wp_mail( 'a@example.com', 'Hi', 'Body' ) );

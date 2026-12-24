@@ -1,0 +1,18 @@
+{
+	"code": 200,
+	"headers": { "content-type": "application/json;charset=utf-8" },
+	"body": {
+		"success": true,
+		"data": [
+			{ "id": 1, "key": "name", "name": "Name", "field_type": "varchar" },
+			{ "id": 2, "key": "first_name", "name": "First name", "field_type": "varchar" },
+			{ "id": 3, "key": "last_name", "name": "Last name", "field_type": "varchar" },
+			{ "id": 4, "key": "email", "name": "Email", "field_type": "array" },
+			{ "id": 5, "key": "phone", "name": "Phone", "field_type": "array" },
+			{ "id": 101, "key": "lab_varchar", "name": "Lab varchar", "field_type": "varchar" },
+			{ "id": 102, "key": "lab_varchar_auto", "name": "Lab varchar auto", "field_type": "varchar_auto" },
+			{ "id": 103, "key": "lab_enum", "name": "Lab enum", "field_type": "enum", "options": [ { "id": 1, "label": "Small" }, { "id": 2, "label": "Large" } ] }
+		],
+		"additional_data": { "next_cursor": "lab-cursor-page-2" }
+	}
+}

@@ -1,0 +1,5 @@
+{
+	"code": 429,
+	"headers": { "content-type": "application/json;charset=utf-8" },
+	"body": { "success": false, "error": "Too many requests", "error_info": "The request rate or the daily budget is used up", "data": null }
+}

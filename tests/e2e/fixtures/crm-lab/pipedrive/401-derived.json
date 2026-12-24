@@ -1,0 +1,5 @@
+{
+	"code": 401,
+	"headers": { "content-type": "application/json;charset=utf-8" },
+	"body": { "success": false, "error": "Invalid API token", "error_info": "The x-api-token header is missing or wrong", "data": null }
+}
