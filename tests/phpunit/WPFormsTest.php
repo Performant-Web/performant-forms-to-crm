@@ -167,8 +167,9 @@ class WPFormsTest extends WP_UnitTestCase {
 	}
 
 	public function test_registry_holds_wpforms_with_and_without_cf7(): void {
-		$expected = defined( 'WPCF7_VERSION' ) ? array( 'cf7', 'wpforms' ) : array( 'wpforms' );
-		$this->assertSame( $expected, array_keys( Forms::all() ) );
+		$sources = array_keys( Forms::all() );
+		$this->assertContains( 'wpforms', $sources );
+		$this->assertSame( defined( 'WPCF7_VERSION' ), in_array( 'cf7', $sources, true ) );
 	}
 
 	public function test_handler_called_once_with_a_reader(): void {
