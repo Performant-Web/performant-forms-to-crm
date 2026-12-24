@@ -130,6 +130,15 @@ class SendJobTest extends WP_UnitTestCase {
 		$this->assertNull( Jobs::next_run( SendJob::NAME ) );
 	}
 
+	public function test_a_batch_forgets_the_values_it_sent(): void {
+		$ids = $this->queue_many( 2 );
+		$this->assertNotNull( Entries::get( $ids[0] )['payload'] );
+		$this->run_job();
+		$this->assertSame( array( 'sent/1', 'sent/1' ), $this->rows( $ids ) );
+		$this->assertNull( Entries::get( $ids[0] )['payload'] );
+		$this->assertNull( Entries::get( $ids[1] )['payload'] );
+	}
+
 	public function test_a_capture_during_a_pause_keeps_the_pause(): void {
 		$this->queue();
 		$this->answers( '429' );
