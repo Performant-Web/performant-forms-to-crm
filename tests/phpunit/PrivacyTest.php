@@ -9,6 +9,7 @@
 
 namespace Performant\FormsToCrm\Tests;
 
+use Performant\FormsToCrm\Core\Privacy as CorePrivacy;
 use Performant\FormsToCrm\Entries;
 use Performant\FormsToCrm\Lifecycle;
 use Performant\FormsToCrm\Privacy;
@@ -164,6 +165,57 @@ class PrivacyTest extends WP_UnitTestCase {
 		$text = Privacy::policy();
 		$this->assertStringContainsString( 'the CRM you connect (HubSpot or Pipedrive)', $text );
 		$this->assertStringContainsString( 'https://www.pipedrive.com/en/privacy', $text );
+	}
+
+	/**
+	 * The text is built on `admin_init`; building it reads two options that are not autoloaded, so on the
+	 * admin screens that never show it nothing is read (SPEC §10: other admin screens add no query).
+	 *
+	 * @dataProvider policy_screens
+	 *
+	 * @param string $pagenow    The admin file being loaded.
+	 * @param int    $policy_id  The site's privacy-policy page, 0 for none.
+	 * @param bool   $is_built   Whether the text is built.
+	 */
+	public function test_the_policy_text_is_built_only_where_it_can_be_read( string $pagenow, int $policy_id, bool $is_built ) {
+		$previous = $GLOBALS['pagenow'] ?? null;
+		set_current_screen( 'dashboard' );
+		$GLOBALS['pagenow'] = $pagenow; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Which admin file loads is the test's input.
+		update_option( 'wp_page_for_privacy_policy', $policy_id );
+		$built = 0;
+		remove_all_actions( 'admin_init' );
+		CorePrivacy::register(
+			'test',
+			array(
+				'label'    => 'Test',
+				'exporter' => '__return_empty_array',
+				'eraser'   => '__return_empty_array',
+				'policy'   => static function () use ( &$built ) {
+					++$built;
+					return '<p>Text</p>';
+				},
+			)
+		);
+
+		do_action( 'admin_init' ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WordPress's own action.
+
+		$GLOBALS['pagenow'] = $previous; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Put back.
+		$this->assertSame( $is_built ? 1 : 0, $built );
+	}
+
+	/**
+	 * The admin file, the privacy-policy page id and whether the text is built.
+	 *
+	 * @return array<string, array{string, int, bool}>
+	 */
+	public function policy_screens(): array {
+		return array(
+			'an ordinary screen, no policy page'    => array( 'edit.php', 0, false ),
+			'an ordinary screen, a policy page set' => array( 'edit.php', 7, true ),
+			'the Privacy Policy Guide'              => array( 'privacy-policy-guide.php', 0, true ),
+			'the Privacy settings'                  => array( 'options-privacy.php', 0, true ),
+			'the Privacy tools'                     => array( 'privacy.php', 0, true ),
+		);
 	}
 
 	public function test_the_tools_are_registered() {
