@@ -31,7 +31,7 @@ test.describe( 'Entries tab (F5)', () => {
 	async function connect( page: import( '@playwright/test' ).Page ): Promise< void > {
 		await page.goto( SCREEN + '&tab=connection' );
 		await page.getByLabel( 'HubSpot access token' ).fill( TOKEN );
-		await page.getByRole( 'button', { name: 'Connect', exact: true } ).click();
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).first().click();
 		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.' );
 		wpCli( `eval-file ${ FIXTURE }` );
 	}

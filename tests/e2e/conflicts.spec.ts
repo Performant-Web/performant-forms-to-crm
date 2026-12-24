@@ -101,7 +101,7 @@ test.describe( 'Plugin conflicts (SPEC §11)', () => {
 		const admin = await browser.newPage();
 		await admin.goto( CONNECTION );
 		await admin.getByLabel( 'HubSpot access token' ).fill( TOKEN );
-		await admin.getByRole( 'button', { name: 'Connect', exact: true } ).click();
+		await admin.getByRole( 'button', { name: 'Connect', exact: true } ).first().click();
 		await expect( admin.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.' );
 		await admin.close();
 

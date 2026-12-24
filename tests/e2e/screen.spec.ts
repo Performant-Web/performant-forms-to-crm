@@ -51,7 +51,7 @@ test.describe( 'Status header (F7)', () => {
 	async function connect( page: import( '@playwright/test' ).Page ): Promise< void > {
 		await page.goto( SCREEN + '&tab=connection' );
 		await page.getByLabel( 'HubSpot access token' ).fill( TOKEN );
-		await page.getByRole( 'button', { name: 'Connect', exact: true } ).click();
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).first().click();
 		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.' );
 	}
 
@@ -90,7 +90,7 @@ test.describe( 'Status header (F7)', () => {
 		await page.getByRole( 'button', { name: 'Refresh fields' } ).click();
 		await page.goto( SCREEN + '&tab=forms' );
 		await expect( header( page, 'red' ) ).toContainText( 'HubSpot rejected the saved token.' );
-		await expect( header( page, 'red' ) ).toContainText( '1 entries are waiting and will be sent when you connect again.' );
+		await expect( header( page, 'red' ) ).toContainText( '1 entry is waiting and will be sent when you connect again.' );
 		await header( page, 'red' ).getByRole( 'link', { name: 'Connection' } ).click();
 		await expect( page ).toHaveURL( /tab=connection/ );
 	} );
@@ -103,6 +103,6 @@ test.describe( 'Status header (F7)', () => {
 		);
 		await page.goto( SCREEN + '&tab=forms' );
 		await expect( header( page, 'amber' ) ).toContainText( 'HubSpot asked us to slow down. Sending resumes at' );
-		await expect( header( page, 'amber' ) ).toContainText( '1 entries are waiting.' );
+		await expect( header( page, 'amber' ) ).toContainText( '1 entry is waiting.' );
 	} );
 } );

@@ -10,7 +10,6 @@ namespace Performant\FormsToCrm\Admin;
 use Performant\FormsToCrm\Alert;
 use Performant\FormsToCrm\Connection;
 use Performant\FormsToCrm\Core\Events;
-use Performant\FormsToCrm\Crm\Fields;
 use Performant\FormsToCrm\Entries;
 use Performant\FormsToCrm\Jobs\CleanupJob;
 use Performant\FormsToCrm\Lifecycle;
@@ -22,8 +21,6 @@ use Performant\FormsToCrm\Status;
  * only here; nothing of ours shows on any other screen.
  */
 final class Screen {
-
-	const HUBSPOT_DOCS = 'https://developers.hubspot.com/docs/apps/legacy-apps/private-apps/overview';
 
 	/**
 	 * The screen's hook suffix, once added.
@@ -86,7 +83,7 @@ final class Screen {
 		self::header( $header );
 		echo '<div data-perfcrm-notice hidden></div>';
 		if ( $empty ) {
-			self::hubspot_choice( false );
+			ConnectionTab::choices();
 		} else {
 			$has_entries = array_sum( $counts ) > 0;
 			$tab         = self::tab( null !== $connection, $has_entries );
@@ -99,7 +96,7 @@ final class Screen {
 			} elseif ( 'forms' === $tab ) {
 				FormsTab::render( null, self::query( 'edit' ) );
 			} else {
-				null === $connection ? self::hubspot_choice( false ) : self::connected( $connection );
+				null === $connection ? ConnectionTab::choices() : ConnectionTab::connected( $connection, array( self::class, 'alert_box' ) );
 			}
 		}
 		self::foot();
@@ -138,7 +135,7 @@ final class Screen {
 	/**
 	 * The alert box (F7), on the Entries and Connection tabs once connected; saved through POST /settings.
 	 */
-	private static function alert_box(): void {
+	public static function alert_box(): void {
 		echo '<form class="perfcrm-card perfcrm-alert" data-perfcrm-alert>';
 		printf( '<p><label><input type="checkbox" name="alert_on" value="1"%s> %s</label></p>', checked( Alert::is_on(), true, false ), esc_html__( 'Email me when entries fail or the connection breaks', 'performant-forms-to-crm' ) );
 		printf( '<p><label for="perfcrm-alert-email">%s</label><br>', esc_html__( 'Send the email to', 'performant-forms-to-crm' ) );
@@ -225,58 +222,5 @@ final class Screen {
 			printf( '<a href="%s" class="nav-tab%s"%s>%s</a>', esc_url( Status::screen_url( $tab ) ), $active ? ' nav-tab-active' : '', $active ? ' aria-current="page"' : '', esc_html( $label ) );
 		}
 		echo '</nav>';
-	}
-
-	/**
-	 * The HubSpot choice: the steps, the token field and Connect.
-	 *
-	 * @param bool $replace Whether a token is already saved (the field then replaces it).
-	 */
-	private static function hubspot_choice( bool $replace ): void {
-		echo '<div class="perfcrm-card">';
-		if ( ! $replace ) {
-			echo '<h2>' . esc_html__( 'HubSpot', 'performant-forms-to-crm' ) . '</h2><ol>';
-			echo '<li>' . esc_html__( 'In HubSpot, create a private app.', 'performant-forms-to-crm' ) . '</li>';
-			echo '<li>' . esc_html__( 'Give it the one permission crm.objects.contacts.write.', 'performant-forms-to-crm' ) . '</li>';
-			echo '<li>' . esc_html__( 'Copy its access token and paste it here.', 'performant-forms-to-crm' ) . '</li></ol>';
-			printf( '<p><a href="%s" target="_blank" rel="noopener noreferrer">%s</a></p>', esc_url( self::HUBSPOT_DOCS ), esc_html__( 'How to create a HubSpot private app', 'performant-forms-to-crm' ) );
-		}
-		$label = $replace ? __( 'Replace the access token', 'performant-forms-to-crm' ) : __( 'HubSpot access token', 'performant-forms-to-crm' );
-		printf( '<p><label for="perfcrm-token">%s</label><br>', esc_html( $label ) );
-		echo '<input type="password" id="perfcrm-token" name="token" class="regular-text" autocomplete="off" value=""></p>';
-		printf(
-			'<p><button type="button" class="button button-primary" data-perfcrm-action="/connection" data-perfcrm-method="POST" data-perfcrm-body="%s" data-perfcrm-inputs="perfcrm-token">%s</button></p>',
-			esc_attr( (string) wp_json_encode( array( 'crm' => 'hubspot' ) ) ),
-			esc_html__( 'Connect', 'performant-forms-to-crm' )
-		);
-		echo '</div>';
-	}
-
-	/**
-	 * The Connection tab while connected (or broken).
-	 *
-	 * @param array<string, mixed> $connection The connection, without the token.
-	 */
-	private static function connected( array $connection ): void {
-		$client = Connection::client( (string) ( $connection['crm'] ?? '' ) );
-		$crm    = null === $client ? (string) ( $connection['crm'] ?? '' ) : $client->label();
-		$fields = count( Fields::stored() );
-
-		echo '<div class="perfcrm-card">';
-		/* translators: 1: the CRM's name, 2: a date and time. */
-		printf( '<p>%s</p>', esc_html( sprintf( __( 'Connected to %1$s since %2$s', 'performant-forms-to-crm' ), $crm, Status::local_time( (string) ( $connection['connected_at'] ?? '' ) ) ) ) );
-		/* translators: %d: number of contact fields. */
-		printf( '<p>%s</p>', esc_html( sprintf( _n( '%d contact field found', '%d contact fields found', $fields, 'performant-forms-to-crm' ), $fields ) ) );
-		echo '<p>';
-		printf( '<button type="button" class="button" data-perfcrm-action="/fields/refresh" data-perfcrm-method="POST">%s</button> ', esc_html__( 'Refresh fields', 'performant-forms-to-crm' ) );
-		printf(
-			'<button type="button" class="button" data-perfcrm-action="/connection" data-perfcrm-method="DELETE" data-perfcrm-confirm="%s">%s</button>',
-			/* translators: %s: the CRM's name. */
-			esc_attr( sprintf( __( 'Disconnect from %s? The saved token is deleted. Your form mappings and entries are kept, and waiting entries are sent when you connect again.', 'performant-forms-to-crm' ), $crm ) ),
-			esc_html__( 'Disconnect', 'performant-forms-to-crm' )
-		);
-		echo '</p></div>';
-		self::alert_box();
-		self::hubspot_choice( true );
 	}
 }
