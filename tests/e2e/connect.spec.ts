@@ -42,14 +42,14 @@ test.describe( 'Connection tab (F1) and status header (F7)', () => {
 
 		lab( [ 'properties-200' ] );
 		await page.getByLabel( 'HubSpot access token' ).fill( TOKEN );
-		await page.getByRole( 'button', { name: 'Connect', exact: true } ).click();
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).first().click();
 		await expect( page.locator( '[data-perfcrm-notice]' ) ).toHaveText( 'Connected to HubSpot. 8 contact fields found.' );
 		await expect( page.locator( '[data-perfcrm-status="amber"]' ) ).toHaveText( 'Connected to HubSpot. Map a form to start sending.' );
 		await expect( page.getByText( '8 contact fields found', { exact: true } ) ).toBeVisible();
 
 		await page.reload();
 		expect( await page.content() ).not.toContain( TOKEN );
-		await expect( page.locator( '#perfcrm-token' ) ).toHaveValue( '' );
+		await expect( page.locator( '#perfcrm-hubspot-token' ) ).toHaveValue( '' );
 
 		page.once( 'dialog', ( dialog ) => {
 			expect( dialog.message() ).toContain( 'Disconnect from HubSpot? The saved token is deleted.' );
@@ -64,11 +64,40 @@ test.describe( 'Connection tab (F1) and status header (F7)', () => {
 		lab( [ '401' ] );
 		await page.goto( SCREEN );
 		await page.getByLabel( 'HubSpot access token' ).fill( TOKEN );
-		await page.getByRole( 'button', { name: 'Connect', exact: true } ).click();
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).first().click();
 		await expect( page.locator( '[data-perfcrm-notice]' ) ).toHaveText(
 			'HubSpot rejected this token. Copy it again from HubSpot; it may have been rotated or deleted.'
 		);
 		await page.reload();
 		await expect( page.locator( '[data-perfcrm-status]' ) ).toHaveText( EMPTY_STATE );
+	} );
+
+	test( 'Pipedrive: both choices, a bad company, connect, reload, disconnect', async ( { page } ) => {
+		testsCli( 'rm -f wp-content/perfcrm-lab-requests.jsonl' );
+		await page.goto( SCREEN );
+		await expect( page.getByRole( 'heading', { name: 'HubSpot', exact: true } ) ).toBeVisible();
+		await expect( page.getByRole( 'heading', { name: 'Pipedrive', exact: true } ) ).toBeVisible();
+
+		await page.getByLabel( 'Pipedrive API token' ).fill( TOKEN );
+		await page.getByLabel( 'Company address' ).fill( 'Acme_1' );
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).nth( 1 ).click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Enter the company address' );
+		expect( testsCli( 'cat wp-content/perfcrm-lab-requests.jsonl 2>/dev/null || true' ) ).not.toContain( 'pipedrive.com' );
+
+		await page.getByLabel( 'Company address' ).fill( 'acme' );
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).nth( 1 ).click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toHaveText( /^Connected to Pipedrive\. \d+ contact fields found\.$/ );
+
+		await page.reload();
+		expect( await page.content() ).not.toContain( TOKEN );
+		await expect( page.getByText( /^Connected to Pipedrive since / ) ).toBeVisible();
+		await expect( page.getByLabel( 'Company address' ) ).toHaveValue( 'acme' );
+		await expect( page.getByLabel( 'Replace the API token' ) ).toHaveValue( '' );
+
+		page.once( 'dialog', ( dialog ) => void dialog.accept() );
+		await page.getByRole( 'button', { name: 'Disconnect' } ).click();
+		await expect( page.locator( '[data-perfcrm-status]' ) ).toHaveText( EMPTY_STATE );
+		await expect( page.getByRole( 'heading', { name: 'HubSpot', exact: true } ) ).toBeVisible();
+		await expect( page.getByRole( 'heading', { name: 'Pipedrive', exact: true } ) ).toBeVisible();
 	} );
 } );

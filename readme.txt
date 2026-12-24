@@ -26,6 +26,15 @@ The Connection tab links to HubSpot's guide to private apps (https://developers.
 
 HubSpot's [terms of service](https://legal.hubspot.com/terms-of-service) and [privacy policy](https://legal.hubspot.com/privacy-policy).
 
+= Pipedrive (<company>.pipedrive.com) =
+
+* When you press Connect or Refresh fields: your personal API token, in a request header, to load your contact fields. Nothing else is sent.
+* For each entry of a form you mapped, from the background job ("Send now" and Resend start the same job): the token, the contact's email address (to search for the person and to create them) and the values of the mapped fields.
+
+The Connection tab links to Pipedrive's guide to finding your API token (https://pipedrive.readme.io/docs/how-to-find-the-api-token). It is a link only: your browser opens it when you click it, and the plugin sends nothing there.
+
+Pipedrive's [terms of service](https://www.pipedrive.com/en/terms-of-service) and [privacy policy](https://www.pipedrive.com/en/privacy).
+
 = Privacy Policy Guide =
 
 The text the plugin suggests for your privacy policy (Settings → Privacy) links to the connected CRM's privacy policy, or, before you connect, to both [HubSpot's](https://legal.hubspot.com/privacy-policy) and [Pipedrive's privacy policy](https://www.pipedrive.com/en/privacy). These are links only: the plugin sends nothing there.

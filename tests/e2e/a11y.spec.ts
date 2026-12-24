@@ -56,7 +56,7 @@ test.describe( 'Accessibility (F7)', () => {
 		await page.goto( SCREEN + '&tab=connection' );
 		await expectNoViolations( page, 'Connection, not connected' );
 		await page.getByLabel( 'HubSpot access token' ).fill( TOKEN );
-		await page.getByRole( 'button', { name: 'Connect', exact: true } ).click();
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).first().click();
 		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.' );
 		await expectNoViolations( page, 'Connection, connected' );
 

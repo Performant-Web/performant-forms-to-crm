@@ -69,7 +69,7 @@ test.describe( 'REST permissions (F5)', () => {
 		testsCli( `printf '%s' '{"queue":["properties-200"]}' > wp-content/perfcrm-lab.json` );
 		await page.goto( SCREEN );
 		await page.getByLabel( 'HubSpot access token' ).fill( TOKEN );
-		await page.getByRole( 'button', { name: 'Connect', exact: true } ).click();
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).first().click();
 		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.' );
 	} );
 

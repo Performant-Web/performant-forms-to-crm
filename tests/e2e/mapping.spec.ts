@@ -44,7 +44,7 @@ test.describe( 'Forms tab and mapping editor (F2)', () => {
 	test( 'map the default form, reopen it, refuse a duplicate, delete it', async ( { page } ) => {
 		await page.goto( CONNECTION );
 		await page.getByLabel( 'HubSpot access token' ).fill( TOKEN );
-		await page.getByRole( 'button', { name: 'Connect', exact: true } ).click();
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).first().click();
 		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.' );
 
 		await page.goto( FORMS );
