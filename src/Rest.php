@@ -46,6 +46,10 @@ final class Rest {
 					'args'                => array(
 						'crm'            => array( 'type' => 'string' ),
 						'token'          => array( 'type' => 'string' ),
+						'company'        => array(
+							'type'    => 'string',
+							'default' => '',
+						),
 						'confirm_switch' => array(
 							'type'    => 'boolean',
 							'default' => false,
@@ -152,7 +156,8 @@ final class Rest {
 		$result = Connection::connect(
 			(string) $request->get_param( 'crm' ),
 			(string) $request->get_param( 'token' ),
-			true === $request->get_param( 'confirm_switch' )
+			true === $request->get_param( 'confirm_switch' ),
+			(string) $request->get_param( 'company' )
 		);
 		return is_wp_error( $result ) ? $result : new WP_REST_Response( $result, 200 );
 	}

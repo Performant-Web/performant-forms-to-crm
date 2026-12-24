@@ -68,6 +68,24 @@ trait SendFixtures {
 	}
 
 	/**
+	 * Connect Pipedrive (company acme) instead of HubSpot, and map the form for it.
+	 */
+	protected function use_pipedrive(): void {
+		update_option(
+			'perfcrm_connection',
+			array(
+				'crm'     => 'pipedrive',
+				'state'   => 'connected',
+				'company' => 'acme',
+			),
+			false
+		);
+		$mappings                 = (array) get_option( 'perfcrm_mappings' );
+		$mappings['cf7:1']['crm'] = 'pipedrive';
+		update_option( 'perfcrm_mappings', $mappings, false );
+	}
+
+	/**
 	 * Put everything back.
 	 */
 	protected function tear_down_sending(): void {

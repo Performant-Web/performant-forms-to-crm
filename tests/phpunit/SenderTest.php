@@ -302,4 +302,45 @@ class SenderTest extends WP_UnitTestCase {
 		$this->try_entry( $id );
 		$this->assertSame( array( array( $id, 'rejected', 400 ) ), $calls );
 	}
+
+	public function test_pipedrive_402_breaks_the_connection_and_holds_the_entry(): void {
+		$this->use_pipedrive();
+		$id = $this->queue();
+		$this->answers( '402' );
+		list( $r, $entry ) = $this->try_entry( $id );
+		$this->assertSame( 'broken', $r );
+		$this->assertSame( 'queued', $entry['status'] );
+		$this->assertSame( '0', $entry['attempts'] );
+		$this->assertSame( 'broken', get_option( 'perfcrm_connection' )['state'] );
+		$this->assertSame( 'account', get_option( 'perfcrm_connection' )['reason'] );
+	}
+
+	public function test_pipedrive_403_pauses_an_hour_and_counts_the_try(): void {
+		$this->use_pipedrive();
+		update_option( 'perfcrm_state', array( 'consecutive_429' => 2 ), false );
+		$id = $this->queue();
+		$this->answers( '403' );
+		list( $r, $entry ) = $this->try_entry( $id );
+		$this->assertSame( 'pause', $r );
+		$this->assertSame( 'retry', $entry['status'] );
+		$this->assertSame( '1', $entry['attempts'] );
+		$this->assertSame( 2, $this->state()['consecutive_429'] );
+		$this->assertEqualsWithDelta( time() + 3600, strtotime( $this->state()['paused_until'] . ' UTC' ), 3 );
+	}
+
+	public function test_five_pipedrive_403s_give_up(): void {
+		$this->use_pipedrive();
+		$id     = $this->queue();
+		$offset = 0;
+		$this->answers( '403', '403', '403', '403', '403' );
+		foreach ( array( 3601, 7201, 10801, 50000, 0 ) as $delay ) {
+			list( $r, $entry ) = $this->try_entry( $id );
+			$this->assertSame( 'pause', $r );
+			$offset += $delay;
+			$this->clock( $offset );
+		}
+		$this->assertSame( 'failed', $entry['status'] );
+		$this->assertSame( 'gave_up', $entry['reason'] );
+		$this->assertSame( '5', $entry['attempts'] );
+	}
 }

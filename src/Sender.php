@@ -24,6 +24,7 @@ final class Sender {
 	const ERROR_LENGTH = 500;
 	const MAX_PAUSE    = 3600;
 	const MIGRATION    = 3600;
+	const SLOW_PAUSE   = 3600;
 
 	/**
 	 * Try one entry.
@@ -52,6 +53,7 @@ final class Sender {
 		switch ( $answer['outcome'] ) {
 			case 'token':
 			case 'scope':
+			case 'account':
 				Connection::set_broken( $answer['outcome'] );
 				return 'broken';
 			case 'pause':
@@ -66,21 +68,31 @@ final class Sender {
 				return 'rejected';
 		}
 
+		self::count_temporary( $entry, $answer );
+		return 'slow' === $answer['outcome'] ? 'pause' : 'temporary';
+	}
+
+	/**
+	 * A temporary answer counts as a try: retry later, or give up on the fifth.
+	 *
+	 * @param array<string, mixed>                                                          $entry  The row.
+	 * @param array{outcome:string, code:int, crm_id:?string, crm_new:?int, message:string} $answer The sorted answer.
+	 */
+	private static function count_temporary( array $entry, array $answer ): void {
 		$attempts = (int) $entry['attempts'] + 1;
 		if ( $attempts >= self::MAX_TRIES ) {
 			self::fail( $entry, 'gave_up', $answer['code'], $answer['message'] );
-		} else {
-			Entries::update(
-				$id,
-				array(
-					'status'    => 'retry',
-					'attempts'  => $attempts,
-					'last_code' => $answer['code'],
-					'next_try'  => Clock::mysql( Clock::now() + self::RETRY_DELAYS[ $attempts - 1 ] ),
-				)
-			);
+			return;
 		}
-		return 'temporary';
+		Entries::update(
+			(int) $entry['id'],
+			array(
+				'status'    => 'retry',
+				'attempts'  => $attempts,
+				'last_code' => $answer['code'],
+				'next_try'  => Clock::mysql( Clock::now() + self::RETRY_DELAYS[ $attempts - 1 ] ),
+			)
+		);
 	}
 
 	/**
@@ -208,6 +220,8 @@ final class Sender {
 			$count                    = (int) ( $state['consecutive_429'] ?? 0 ) + 1;
 			$state['consecutive_429'] = $count;
 			$state['paused_until']    = Clock::mysql( Clock::now() + min( self::MAX_PAUSE, 60 * ( 2 ** min( $count - 1, 6 ) ) ) );
+		} elseif ( 'slow' === $outcome ) {
+			$state['paused_until'] = Clock::mysql( Clock::now() + self::SLOW_PAUSE );
 		} elseif ( 'migration' === $outcome ) {
 			$state['paused_until'] = Clock::mysql( Clock::now() + self::MIGRATION );
 		} else {
