@@ -1,0 +1,5 @@
+{
+	"code": 500,
+	"headers": { "content-type": "application/json;charset=utf-8" },
+	"body": { "success": false, "error": "Internal server error", "error_info": "Pipedrive could not complete the request", "data": null }
+}

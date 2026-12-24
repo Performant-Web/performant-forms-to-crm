@@ -1,0 +1,14 @@
+{
+	"code": 200,
+	"headers": { "content-type": "application/json;charset=utf-8" },
+	"body": {
+		"success": true,
+		"data": [
+			{ "id": 104, "key": "lab_text", "name": "Lab text", "field_type": "text" },
+			{ "id": 105, "key": "lab_phone", "name": "Lab phone", "field_type": "phone" },
+			{ "id": 106, "key": "lab_date", "name": "Lab date", "field_type": "date" },
+			{ "id": 107, "key": "lab_double", "name": "Lab double", "field_type": "double" }
+		],
+		"additional_data": {}
+	}
+}
