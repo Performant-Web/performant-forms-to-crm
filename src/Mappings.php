@@ -125,12 +125,8 @@ final class Mappings {
 		if ( ! empty( $mapping['consent_field'] ) && ! in_array( $mapping['consent_field'], $names, true ) ) {
 			$found[] = 'consent_missing';
 		}
-		$known = array_column( Fields::mappable(), 'key' );
-		foreach ( $mapping['pairs'] ?? array() as $pair ) {
-			if ( ! in_array( $pair['crm_field'] ?? '', $known, true ) ) {
-				$found[] = 'crm_fields_missing';
-				break;
-			}
+		if ( self::missing_crm_fields( $mapping ) ) {
+			$found[] = 'crm_fields_missing';
 		}
 		return $found;
 	}
@@ -143,7 +139,8 @@ final class Mappings {
 	 */
 	public static function missing_crm_fields( array $mapping ): array {
 		$known = array_column( Fields::mappable(), 'key' );
-		return array_values( array_diff( array_column( $mapping['pairs'] ?? array(), 'crm_field' ), $known ) );
+		$keys  = array_map( static fn( $pair ) => (string) ( $pair['crm_field'] ?? '' ), $mapping['pairs'] ?? array() );
+		return array_values( array_unique( array_diff( $keys, $known ) ) );
 	}
 
 	/**
