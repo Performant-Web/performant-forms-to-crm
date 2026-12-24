@@ -40,6 +40,35 @@ final class Fields {
 	}
 
 	/**
+	 * Pipedrive's mappable person fields: the built-in name, first name, last name and phone, and every custom
+	 * field of type varchar, varchar_auto, text or phone. Never `email`.
+	 *
+	 * @param array<int, mixed> $items One page of `data` from the personFields API.
+	 * @return array<int, array{key:string, label:string, builtin:bool}>
+	 */
+	public static function from_pipedrive( array $items ): array {
+		$builtin = array( 'name', 'first_name', 'last_name', 'phone' );
+		$types   = array( 'varchar', 'varchar_auto', 'text', 'phone' );
+		$fields  = array();
+		foreach ( $items as $item ) {
+			$key = is_array( $item ) && is_string( $item['key'] ?? null ) ? $item['key'] : '';
+			if ( '' === $key || 'email' === $key ) {
+				continue;
+			}
+			$is_builtin = in_array( $key, $builtin, true );
+			if ( ! $is_builtin && ! in_array( $item['field_type'] ?? '', $types, true ) ) {
+				continue;
+			}
+			$fields[] = array(
+				'key'     => $key,
+				'label'   => (string) ( $item['name'] ?? $key ),
+				'builtin' => $is_builtin,
+			);
+		}
+		return $fields;
+	}
+
+	/**
 	 * Store a freshly fetched list.
 	 *
 	 * @param array<int, array{key:string, label:string, builtin:bool}> $fields The fields.

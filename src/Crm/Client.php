@@ -37,7 +37,9 @@ interface Client {
 	 * @param array<string, string> $properties CRM field key => text, `email` included.
 	 * @param string                $existing   The mapping's rule: `keep` (create) or `update` (create or update).
 	 * @return array{outcome:string, code:int, crm_id:?string, crm_new:?int, message:string} `outcome` is
-	 *         `sent`, `matched`, `rejected`, `temporary`, `token`, `scope`, `pause` or `migration`; `code` 0 for no answer.
+	 *         `sent`, `matched`, `rejected`, `temporary`, `token`, `scope`, `pause` or `migration`, and for Pipedrive
+	 *         `account` (402: the connection breaks, reason `account`) or `slow` (403: a fixed 60-minute pause that
+	 *         counts the try); `code` 0 for no answer.
 	 */
 	public function send( string $token, string $email, array $properties, string $existing ): array;
 }
