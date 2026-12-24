@@ -266,7 +266,7 @@ class MappingsTest extends WP_UnitTestCase {
 
 		wp_delete_post( $this->form, true );
 		$this->assertSame( array( 'form_missing' ), Mappings::attention( $mapping ) );
-		$this->assertSame( array( 'plugin_inactive' ), Mappings::attention( array( 'source' => 'fluentforms' ) ) );
+		$this->assertSame( array( 'plugin_inactive' ), Mappings::attention( array( 'source' => 'gravityforms' ) ) );
 	}
 
 	public function test_delete(): void {
