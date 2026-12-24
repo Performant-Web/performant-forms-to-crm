@@ -10,6 +10,7 @@
 
 add_filter( 'pre_option_wordpress_api_key', static fn() => 'perfcrmtest01' );
 
+// Priority 20: after the CRM lab's filter (10), which answers every other host with an error and ignores what came before.
 add_filter(
 	'pre_http_request',
 	static function ( $pre, $args, $url ) {
@@ -29,6 +30,6 @@ add_filter(
 			'cookies'  => array(),
 		);
 	},
-	5,
+	20,
 	3
 );
