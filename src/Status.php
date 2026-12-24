@@ -297,8 +297,8 @@ final class Status {
 	private static function green( string $crm ): array {
 		$days = self::days();
 		$sent = Entries::count_sent_since( Clock::mysql( Clock::now() - $days * DAY_IN_SECONDS ) );
-		/* translators: 1: the CRM's name, 2: number of entries, 3: number of days. */
-		$text = sprintf( __( 'Connected to %1$s. %2$d entries sent in the last %3$d days.', 'performant-forms-to-crm' ), $crm, $sent, $days );
+		/* translators: 1: the CRM's name, 2: number of entries sent, 3: number of days. */
+		$text = sprintf( _n( 'Connected to %1$s. %2$d entry sent in the last %3$d days.', 'Connected to %1$s. %2$d entries sent in the last %3$d days.', $sent, 'performant-forms-to-crm' ), $crm, $sent, $days );
 		$last = (string) ( self::state()['last_success'] ?? '' );
 		if ( '' !== $last ) {
 			/* translators: %s: a time. */
