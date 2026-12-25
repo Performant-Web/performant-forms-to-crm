@@ -65,6 +65,19 @@ test.describe( 'Entries tab (F5)', () => {
 		await expect( page.locator( '.perfcrm-entries' ) ).toContainText( 'No entries match.' );
 	} );
 
+	test( 'the status filter is usable at 390 px', async ( { page } ) => {
+		await connect( page );
+		await page.setViewportSize( { width: 390, height: 800 } );
+		await page.goto( SCREEN + '&tab=entries' );
+		const status = page.locator( 'select[name=status]' );
+		const filter = page.getByRole( 'button', { name: 'Filter', exact: true } );
+		await expect( status ).toBeVisible();
+		await expect( filter ).toBeVisible();
+		await status.selectOption( 'failed' );
+		await filter.click();
+		await expect( page ).toHaveURL( /status=failed/ );
+	} );
+
 	test( 'a subscriber is refused', async ( { page } ) => {
 		wpCli( 'user create perfcrm-sub sub@example.com --role=subscriber --user_pass=sub-pass-123 || true' );
 		await page.context().clearCookies();
