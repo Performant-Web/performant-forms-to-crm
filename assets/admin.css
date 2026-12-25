@@ -28,9 +28,12 @@
 .perfcrm [data-perfcrm-error][hidden], .perfcrm [data-perfcrm-max][hidden] { display: none; }
 .perfcrm-entries details summary { cursor: pointer; }
 .perfcrm-entries .column-attempts { width: 5em; }
+.perfcrm-entries .perfcrm-state-inline { display: none; }
 
 /* Core hides the list table's filter row below 782px; the state and form filters must stay usable on a phone (SPEC F5). */
 @media screen and (max-width: 782px) {
 	.perfcrm-entries .tablenav .actions { display: block; }
 	.perfcrm-entries .tablenav .actions select { width: 100%; margin: 0 0 6px; }
+	/* On a phone the collapsed row shows the state under the email, so the row says what happened without a toggle (#117). */
+	.perfcrm-entries .perfcrm-state-inline { display: block; }
 }
