@@ -74,4 +74,24 @@ test.describe( 'Accessibility (F7)', () => {
 		await expect( page.locator( '.perfcrm-entries tbody tr' ) ).toHaveCount( 12 );
 		await expectNoViolations( page, 'Entries, fixture entries' );
 	} );
+
+	test( 'the Connection tab, connected to Pipedrive, has no axe-core violations', async ( { page } ) => {
+		forgetState();
+		testsCli( `printf '%s' '{"queue":[]}' > wp-content/perfcrm-lab.json` );
+
+		await page.goto( SCREEN + '&tab=connection' );
+		await page.getByLabel( 'Pipedrive API token' ).fill( TOKEN );
+		await page.getByLabel( 'Company address' ).fill( 'acme' );
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).nth( 1 ).click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to Pipedrive.' );
+
+		await page.reload();
+		await expect( page.getByText( /^Connected to Pipedrive since / ) ).toBeVisible();
+		await expectNoViolations( page, 'Connection, connected to Pipedrive' );
+
+		// Disconnect, so that no state is left for the specs that run after this one.
+		page.once( 'dialog', ( dialog ) => void dialog.accept() );
+		await page.getByRole( 'button', { name: 'Disconnect' } ).click();
+		await expect( page.getByRole( 'heading', { name: 'Pipedrive', exact: true } ) ).toBeVisible();
+	} );
 } );
