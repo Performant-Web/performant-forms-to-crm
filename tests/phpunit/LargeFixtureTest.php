@@ -20,6 +20,7 @@ use Performant\FormsToCrm\Entries;
 use Performant\FormsToCrm\Jobs\CleanupJob;
 use Performant\FormsToCrm\Jobs\SendJob;
 use Performant\FormsToCrm\Tests\Support\SendFixtures;
+use PHPUnit\Framework\Assert;
 use ReflectionProperty;
 use WP_REST_Request;
 use WP_UnitTestCase;
@@ -40,11 +41,43 @@ class LargeFixtureTest extends WP_UnitTestCase {
 	 */
 	private bool $ready = false;
 
+	/**
+	 * Whether the command line asks for the large group. PHPUnit 9.6 takes `--group large` and `--group=large`, each
+	 * with an optional comma list, and a repeated option adds groups, so every `--group` is read.
+	 *
+	 * @param string[] $argv The command line.
+	 * @return bool
+	 */
+	public static function asks_for_large_group( array $argv ): bool {
+		$args = array_values( $argv );
+		foreach ( $args as $at => $arg ) {
+			if ( '--group' === $arg ) {
+				$value = (string) ( $args[ $at + 1 ] ?? '' );
+			} elseif ( str_starts_with( (string) $arg, '--group=' ) ) {
+				$value = substr( (string) $arg, strlen( '--group=' ) );
+			} else {
+				continue;
+			}
+			if ( in_array( 'large', explode( ',', $value ), true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * Remove the fixture's rows if a run left any behind: they belong to no test and would change the next run's counts.
+	 */
+	public static function tear_down_after_class(): void {
+		global $wpdb;
+		$left = (int) $wpdb->get_var( 'SELECT COUNT(*) FROM ' . Entries::table() . " WHERE source = 'cf7' AND form_id = 1 AND email LIKE 'user%@example.com'" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- Our own table; no values from outside.
+		Assert::assertSame( 0, $left, 'Fixture rows left behind by the large group.' );
+		parent::tear_down_after_class();
+	}
+
 	public function set_up() {
 		parent::set_up();
-		$argv = (array) ( $GLOBALS['argv'] ?? array() );
-		$at   = array_search( '--group', $argv, true );
-		if ( false === $at || ! in_array( 'large', explode( ',', (string) ( $argv[ $at + 1 ] ?? '' ) ), true ) ) {
+		if ( ! self::asks_for_large_group( (array) ( $GLOBALS['argv'] ?? array() ) ) ) {
 			$this->markTestSkipped( 'Nightly only: run with --group large.' );
 		}
 		$this->set_up_sending();
