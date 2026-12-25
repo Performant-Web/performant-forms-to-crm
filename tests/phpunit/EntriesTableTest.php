@@ -56,6 +56,20 @@ class EntriesTableTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Each listed cell of one column: its class attribute and its inner HTML.
+	 *
+	 * @param string $html   The tab.
+	 * @param string $column The column's name, as in get_columns().
+	 * @return array<int, array{0: string, 1: string}>
+	 */
+	private function cells( string $html, string $column ): array {
+		// The body only (the header has the same classes), and the primary cell is a th. Core quotes class attributes with single quotes.
+		preg_match( '/<tbody.*<\/tbody>/s', $html, $body );
+		preg_match_all( '/<t[dh] [^>]*class=[\'"]([^\'"]*column-' . $column . '[^\'"]*)[\'"][^>]*>(.*?)<\/t[dh]>/s', $body[0] ?? '', $matches, PREG_SET_ORDER );
+		return array_map( static fn( array $found ): array => array( $found[1], $found[2] ), $matches );
+	}
+
+	/**
 	 * The ids of the rows listed, in order.
 	 *
 	 * @param string $html The tab.
@@ -151,9 +165,27 @@ class EntriesTableTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'gravityforms (inactive)', $html );
 	}
 
+	public function test_the_email_column_is_primary_and_holds_the_row_actions_and_state() {
+		$html   = $this->html( array( 'status' => 'failed' ) );
+		$emails = $this->cells( $html, 'email' );
+		$this->assertCount( 3, $emails );
+		foreach ( $emails as $cell ) {
+			$this->assertStringContainsString( 'column-primary', $cell[0] );
+			$this->assertStringContainsString( 'data-perfcrm-action="/entries/resend"', $cell[1] );
+			$this->assertStringContainsString( 'data-perfcrm-action="/entries/delete"', $cell[1] );
+			$this->assertMatchesRegularExpression( '/<span class="perfcrm-state-inline">(Refused by HubSpot|Not delivered)<\/span>/', $cell[1] );
+		}
+		$times = $this->cells( $html, 'created' );
+		$this->assertCount( 3, $times );
+		foreach ( $times as $cell ) {
+			$this->assertStringNotContainsString( 'column-primary', $cell[0] );
+			$this->assertStringNotContainsString( 'data-perfcrm-action', $cell[1] );
+		}
+	}
+
 	public function test_skipped_rows_show_a_dash_for_the_email() {
 		$html = $this->html( array( 'status' => 'skipped' ) );
-		$this->assertSame( 2, substr_count( $html, '>—</td>' ) );
+		$this->assertSame( 2, substr_count( $html, '>—<span class="perfcrm-state-inline">' ) );
 	}
 
 	public function test_the_three_states() {

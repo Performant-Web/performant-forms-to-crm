@@ -47,7 +47,8 @@ test.describe( 'Entries tab (F5)', () => {
 
 		await page.goto( SCREEN + '&tab=entries&status=failed' );
 		const first = page.locator( '.perfcrm-entries tbody tr' ).first();
-		const email = await first.locator( '.column-email' ).innerText();
+		// The email cell also holds the row actions, so the address is its first line.
+		const email = ( await first.locator( '.column-email' ).innerText() ).split( '\n' )[ 0 ];
 		await first.hover();
 		await first.getByRole( 'link', { name: 'Resend' } ).click();
 		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( '1 entry will be sent again.' );
@@ -76,6 +77,21 @@ test.describe( 'Entries tab (F5)', () => {
 		await status.selectOption( 'failed' );
 		await filter.click();
 		await expect( page ).toHaveURL( /status=failed/ );
+	} );
+
+	test( 'a collapsed row shows its email and state at 390 px', async ( { page } ) => {
+		await connect( page );
+		await page.setViewportSize( { width: 390, height: 800 } );
+		await page.goto( SCREEN + '&tab=entries' );
+		const rows = page.locator( '.perfcrm-entries tbody tr' );
+		await expect( rows ).toHaveCount( 12 );
+		for ( const row of await rows.all() ) {
+			await expect( row.locator( '.column-email' ) ).toBeVisible();
+			await expect( row.locator( '.perfcrm-state-inline' ) ).toBeVisible();
+		}
+		const failed = rows.filter( { has: page.locator( '.column-email', { hasText: 'gus@example.com' } ) } );
+		await expect( failed.locator( '.perfcrm-state-inline' ) ).toHaveText( /Refused by HubSpot|Not delivered/ );
+		await expect( failed.locator( '.column-email' ) ).toContainText( 'gus@example.com' );
 	} );
 
 	test( 'a subscriber is refused', async ( { page } ) => {

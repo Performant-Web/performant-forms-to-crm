@@ -242,17 +242,34 @@ final class EntriesTable extends \WP_List_Table {
 	}
 
 	/**
-	 * The time column, with the row actions.
+	 * The time column.
 	 *
 	 * @param array<string, string|null> $item The row.
 	 */
 	protected function column_created( $item ): string {
+		return esc_html( Status::local_time( (string) $item['created'] ) );
+	}
+
+	/**
+	 * The row actions: Resend (when a CRM is connected and the row is undelivered) and Delete.
+	 *
+	 * @param array<string, string|null> $item The row.
+	 */
+	private function item_actions( array $item ): string {
 		$actions = array();
 		if ( $this->connected && in_array( $item['status'], Entries::UNDELIVERED, true ) ) {
 			$actions['resend'] = $this->row_action( '/entries/resend', (int) $item['id'], __( 'Resend', 'performant-forms-to-crm' ) );
 		}
 		$actions['delete'] = $this->row_action( '/entries/delete', (int) $item['id'], __( 'Delete', 'performant-forms-to-crm' ) );
-		return esc_html( Status::local_time( (string) $item['created'] ) ) . $this->row_actions( $actions );
+		return $this->row_actions( $actions );
+	}
+
+	/**
+	 * The primary column is the email, which WordPress keeps visible when the table collapses to one column (#117).
+	 * Core ignores the default unless the screen filters its columns, so this overrides the choice itself.
+	 */
+	protected function get_primary_column_name(): string {
+		return 'email';
 	}
 
 	/**
@@ -276,12 +293,13 @@ final class EntriesTable extends \WP_List_Table {
 	}
 
 	/**
-	 * The email column.
+	 * The email column: the address, the state (shown inline when the table collapses; the State column has it otherwise) and the row actions.
 	 *
 	 * @param array<string, string|null> $item The row.
 	 */
 	protected function column_email( $item ): string {
-		return null === $item['email'] || '' === $item['email'] ? '—' : esc_html( (string) $item['email'] );
+		$email = null === $item['email'] || '' === $item['email'] ? '—' : esc_html( (string) $item['email'] );
+		return $email . '<span class="perfcrm-state-inline">' . esc_html( $this->label( $item ) ) . '</span>' . $this->item_actions( $item );
 	}
 
 	/**
