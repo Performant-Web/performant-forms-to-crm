@@ -78,11 +78,9 @@ From 163 one- and two-star reviews of the category's top plugins, keyword-tagged
 
 | Their free version | Ours | Where |
 | --- | --- | --- |
-| Elementor Forms, Ninja Forms, Formidable Forms | **v0.2**, with Gravity Forms: one integration each | F8 |
+| Ninja Forms, Formidable Forms | **v0.2**: one integration each | F8 |
 | Map form fields to the object's fields, any number | **v0.2**: dropdown, multiple-choice, checkbox, number and date fields of the CRM contact, besides text | F9 |
 | Filter submissions by what the visitor entered | **v0.2**: up to 5 rules per form (is, is not, contains, does not contain, is empty, is not empty), beside the v0.1 box | F10 |
-| Extra form fields added to the record as a note | **v0.2**: the form fields the owner ticks, as one note on the contact | F11 |
-| Choose the HubSpot object (contact, ticket and others); create tasks, tickets and companies; link a contact to a company or ticket | **v0.2**: with each entry, optionally also a company (HubSpot company, Pipedrive organization) linked to the contact, a task, and (HubSpot only) a ticket | F12 |
 | *Paid version:* deals, lists, workflows, owners; campaign parameters (UTM, gclid) | stay Pro candidates (§7); not in v0.2 | §7 |
 
 ## 5. Search keywords
@@ -126,8 +124,8 @@ On top of STANDARDS §1. Checked against §4: none leaves the product behind the
 The plugin does the whole job for one site and one CRM, and all of it is free: no account with us, no card, no key of ours.
 
 **Not doing (v1), and why:**
-- **More form plugins (Gravity Forms, Elementor Forms, Ninja Forms, Formidable Forms) and more CRMs (Zoho, Salesforce).** Each is one more integration to build and test against recorded answers. Later, in the order support requests ask for them. Salesforce and Zoho sign in with OAuth, which needs its own design.
-- **Records other than contacts** (deals, leads, companies, tickets, tasks, notes, lists, owners). v0.1 works on one contact per entry. A note carrying the unmapped fields is the first addition planned.
+- **More form plugins: Gravity Forms and Elementor Forms** (later: each needs a paid plugin, which CI can't install or test), **and more CRMs (Zoho, Salesforce).** Each is one more integration to build and test against recorded answers. Later, in the order support requests ask for them. Salesforce and Zoho sign in with OAuth, which needs its own design.
+- **Records other than contacts** (deals, leads, companies, tickets, tasks, notes, lists, owners). v0.1 works on one contact per entry. A note carrying the unmapped fields, and the company, task and ticket, are later too: each needs recordings from real CRM accounts first.
 - **CRM fields that aren't text** (dropdowns, checkboxes, dates, numbers). A wrong value there makes the CRM refuse the whole contact; they need per-type conversion and tests. Later.
 - **Two CRMs at once, or rules that pick a CRM per entry.** One connection keeps the entry's state unambiguous.
 - **Files.** Never sent (Must never 8).
@@ -140,13 +138,11 @@ The plugin does the whole job for one site and one CRM, and all of it is free: n
 
 | Capability | In v0.2 |
 | --- | --- |
-| Gravity Forms, Elementor Forms, Ninja Forms and Formidable Forms, mapped like the first three | **v0.2** (F8) |
+| Ninja Forms and Formidable Forms, mapped like the first three | **v0.2** (F8) |
 | CRM fields that are dropdowns, multiple choices, checkboxes, numbers or dates, with a conversion per kind; a value that does not fit is left out, never sent wrong | **v0.2** (F9) |
 | Up to 5 "only send when" rules per form | **v0.2** (F10) |
-| A note with the form fields the owner ticks | **v0.2** (F11) |
-| With the contact, optionally a company linked to it, a task, and for HubSpot a ticket | **v0.2** (F12) |
 
-**Not in v0.2:** more CRMs (Zoho, Salesforce: the reasons above stand); deals, lists, workflows, owners and campaign parameters; everything else in the v0.1 list above.
+**Not in v0.2:** Gravity Forms and Elementor Forms (later: paid plugins CI can't install); the note, company, task and ticket (later: they need recordings from real CRM accounts first); more CRMs (Zoho, Salesforce: the reasons above stand); deals, lists, workflows, owners and campaign parameters; everything else in the v0.1 list above.
 
 ## 8. User flows and acceptance criteria
 
@@ -428,30 +424,30 @@ WP-CLI (a person at the shell counts as the owner):
 - [ ] Given a subscriber or a logged-out request, then the screen and every REST route answer 403 or 401.
 - [ ] Given keyboard-only use and a screen reader (axe-core: no serious or critical violations), then every tab, the mapping editor and every action are reachable and labelled.
 
-### v0.2 flows (F8 to F12)
+### v0.2 flows (F8 to F10)
 
 v0.2 continues F1 to F7; nothing above is reworded. Where a v0.2 rule changes what a v0.1 line does, the v0.2 text says so and applies only to a mapping that uses the v0.2 option. A mapping made in v0.1 has none of the new keys and behaves exactly as before. The same capability, namespace, empty-state and "Words used" conventions apply. v0.2 is done when every box below is ticked.
 
-**v0.2 build order** (the issues do not wait for a release). A: F9 (`Convert`) and F10 (`Rules`), which change no request to the CRM. B: F8, one issue per form plugin, each independent. C: F11 and the schema step it brings (the `steps` and `left_out` columns, §9). D: F12, on C. Open questions 9 to 14 (§15) touch B (9), A (10), C (11 and 12) and D (13 and 14); none blocks A.
+**v0.2 build order** (the issues do not wait for a release). A: F9 (`Convert`) and F10 (`Rules`), which change no request to the CRM. B: F8, one issue per form plugin (`Integrations\NinjaForms`, `Integrations\FormidableForms`), each independent. Open questions 9 and 10 (§15) touch B and A; none blocks A.
 
-**What v0.2 changes in the words of §6.** Rule 3 says only the form fields named in the mapping are stored and sent. In v0.2 a mapping also names the fields of its rules (F10, read and compared, never stored), of its note (F11) and of its extra records (F12); those are stored and sent only when the owner named them there. Rule 7 (one entry at a time, never hammer) holds for the extra requests: they run one after another, inside the entry's try. Rule 8 holds for every new field picker.
+**What v0.2 changes in the words of §6.** Rule 3 says only the form fields named in the mapping are stored and sent. In v0.2 a mapping also names the fields of its rules (F10, read and compared, never stored); those are read only when the owner named them there. Rule 8 holds for every new field picker.
 
-**F8 More form plugins.** Code: `Integrations\GravityForms`, `Integrations\ElementorForms`, `Integrations\NinjaForms`, `Integrations\FormidableForms`, each implementing `Integrations\Integration` exactly as the first three do (F2); registered in `Forms`; loaded only when its plugin is active. `source` values: `gravityforms`, `elementor`, `ninjaforms`, `formidable`. Each integration listens to its plugin's own documented "submission finished" hook and hands `Capture` the source, the form id and a reader, and each:
+**F8 More form plugins.** Code: `Integrations\NinjaForms`, `Integrations\FormidableForms`, each implementing `Integrations\Integration` exactly as the first three do (F2); registered in `Forms`; loaded only when its plugin is active. `source` values: `ninjaforms`, `formidable`. Each integration listens to its plugin's own documented "submission finished" hook and hands `Capture` the source, the form id and a reader, and each:
 - fires `Capture` only for a submission its plugin accepted: never for one the plugin marked invalid, spam or unaccepted, and never for a draft or partial one;
 - lists a form's fields without file uploads, passwords, payment and card fields, captchas and submit buttons (Must never 8);
 - checks, before it does anything, that every class and function it calls exists, and when one is missing does nothing and the Forms tab says "<plugin> is active, but this version is not supported".
 
 The hook, the shape of its arguments, the way a form's fields are listed and the spam status are not in this document: they are taken from each plugin's installed source and written in the integration's README, as for v0.1 (§15.9). Until they are confirmed, an integration is not registered.
 
-Forms tab states, v0.2 wording that replaces the "None of the three form plugins is active" line only when at least one v0.2 integration is registered: "No supported form plugin is active. This version works with Contact Form 7, WPForms, Fluent Forms, Gravity Forms, Elementor Forms, Ninja Forms and Formidable Forms." Every other F2 state applies to the four unchanged. The editor, the mapping, F3 and F4 are unchanged; the Entries tab shows the plugin's name for the new sources. Permission: as F2.
+Forms tab states, v0.2 wording that replaces the "None of the three form plugins is active" line only when at least one v0.2 integration is registered: "No supported form plugin is active. This version works with Contact Form 7, WPForms, Fluent Forms, Ninja Forms and Formidable Forms." Every other F2 state applies to the two new plugins unchanged. The editor, the mapping, F3 and F4 are unchanged; the Entries tab shows the plugin's name for the new sources. Permission: as F2.
 
 Out of scope: any plugin not named here; creating or editing forms; reading entries a plugin stored before the form was mapped.
 
-- [ ] Given each of the four plugins active with one form (name, email, phone, message, a consent checkbox, a file field), when the form is mapped and submitted once, then exactly one `queued` row exists with the mapped values and no outbound request was made during the submission.
+- [ ] Given each of the two plugins active with one form (name, email, phone, message, a consent checkbox, a file field), when the form is mapped and submitted once, then exactly one `queued` row exists with the mapped values and no outbound request was made during the submission.
 - [ ] Given a submission that the plugin marks invalid or spam, then no row is created.
 - [ ] Given each plugin's form with a file field and a password field (where the plugin has them), then neither is offered.
 - [ ] Given one plugin active but lacking a function its integration calls, then its forms are not listed, the Forms tab says "<plugin> is active, but this version is not supported", and the other plugins' forms are unaffected.
-- [ ] Given none of the seven plugins is active, then the Forms tab shows the v0.2 sentence above.
+- [ ] Given none of the five plugins is active, then the Forms tab shows the v0.2 sentence above.
 - [ ] Given a plugin's own email, stored entry and success message, then each is the same with our plugin active and inactive (Must never 6).
 
 **F9 More field types.** Code: `Convert` (value to the CRM's kind), `Crm\Fields` (keeps each field's kind and options), `Sender` (applies `Convert` when it builds the request), `Admin\MappingEditor` (offers the fields and shows each field's kind). `Crm\Fields` classifies each CRM contact field as one of six *kinds*: `text` (v0.1's), `number`, `date`, `choice` (one option), `multi` (several options) and `yesno`; a field of any other type is not offered. How each CRM's own type names fall into the kinds, and what each kind is sent as, is open (§15.10); the rules below are ours and apply to the plain text that F3 step 5 stores.
@@ -501,62 +497,13 @@ Out of scope: "or" between rules; rules on fields the form does not have; rules 
 - [ ] Given a mapping without rules, then the submission reads no field beyond F3's and the query count is the v0.1 count (§10).
 - [ ] Given a rule whose form field was removed from the form, then the form shows "Needs attention" and its submissions are `skipped` / `rule`.
 
-**F11 A note with the other fields.** Code: `Extras` (the note's request, with F12's), `Crm\Client` (a `note` call, in `Crm\HubSpot` and `Crm\Pipedrive`), `Mappings`, `Admin\MappingEditor` (a "Note" section), `Entries` and `Lifecycle` (the `steps` and `left_out` columns, §9). The mapping gains `note: { fields: [form_field…] }` (up to 30 form fields, none a file, password or payment field). When it is not empty, each entry of the form also has a note on its contact: one line per field, "<form field label>: <value>", in the mapping's order, with the values as F3 step 5 makes them. The note goes with the contact in the same try (see *Steps*). A form field may be both paired and in the note. The note never holds the email address unless the owner added that field to it.
-
-The note's fields are stored in `payload` like paired fields (Must never 3 is met because the owner named them) and are deleted with it when every step is done.
-
-*Steps* (used by F11 and F12). A try now runs the entry's *steps* in order: `contact`, then, when the mapping asks for them, `note`, `company`, `task`, `ticket`. A step may need more than one request (F12's company: a lookup, a create, a link), made one after the other. When a step is confirmed its CRM id is stored in the row's `steps` (a JSON object, step → id; ids only, never values), and a later try, whether a retry, Resend or the next batch, skips every step already confirmed. An entry becomes `sent` only when every step is confirmed; until then a temporary answer makes it `retry` as F4 says, with `attempts` counted per try as F4 says. The answer tables of F4 apply to every step's request, with two additions: a step other than `contact` that is answered with HubSpot 403 makes the entry `failed` / `permission` (the connection stays `connected`; `last_error` names the missing permission as §15.11 records, and the fix is "Add the permission to the <CRM> app, then press Resend"); and a step other than `contact` that the CRM refuses makes the entry `failed` / `rejected` with `last_error` starting with the step's name ("Note: ..."). The contact stays in the CRM when a later step fails: nothing is rolled back and nothing is deleted there.
-
-When the contact step ends as `matched` (an existing contact, `keep`), its record id may be unknown: HubSpot's 409 is not parsed in v0.1. A mapping that has any further step reads the id from the 409 answer when it holds it, else makes one lookup by email address (§15.12); when neither gives an id the entry is `failed` / `rejected` with "The existing contact's id could not be found" and its contact step is still counted as delivered.
-
-Permission and connection: the note needs a permission on the CRM token that v0.1's connect instructions do not ask for (§15.11). The Connection tab adds, below the numbered instructions and only when HubSpot is connected, "To add notes, companies, tasks or tickets, the app also needs the permissions listed in the editor's section for them". Connecting, Refresh fields and every v0.1 mapping work without them. Which permission each step needs, per CRM, is recorded in §15.11.
-
-States: no note fields chosen: no note, nothing changes; the editor's section says "No note: the other fields are not sent". A note field no longer in the form: no mark; the line is left out. A note that is empty after that: the step is skipped, not failed.
-
-The Entries tab's expanded state lists the steps done ("Contact, note") and, for a failed entry, the step that failed. New entry state in §8's table: `failed` / `permission`, label "Not delivered: permission missing".
-
-Out of scope: editing a note later; one note per field; notes from entries that were not delivered; reading the CRM's notes.
-
-- [ ] Given a mapping with a note of 3 fields and the lab answering the contact create 201 and the note create 201, then one contact request and one note request were made, the entry is `sent` with `steps` holding both ids, and `payload` null.
-- [ ] Given the note request answering 500 after the contact succeeded, then the entry is `retry`, `steps` holds the contact id only, and the next try makes no contact request.
-- [ ] Given the note request answering HubSpot 403, then the entry is `failed` / `permission`, the connection is still `connected`, and the contact step stays confirmed.
-- [ ] Given the note request refused with 400, then the entry is `failed` / `rejected` with `last_error` starting "Note:", and Resend after the mapping is corrected makes only the note request.
-- [ ] Given a `matched` contact with an unknown id and the lab's 409 holding no id, then exactly one lookup by email is made; with no id found, the entry is `failed` / `rejected` "The existing contact's id could not be found".
-- [ ] Given a mapping with no note, then exactly the v0.1 requests are made (no second request).
-- [ ] Given the note's text, then neither the page, the log nor the diagnostics block holds it.
-
-**F12 A company, a task and a ticket.** Code: `Extras`, `Crm\Client` (`company`, `task`, `ticket` calls, in `Crm\HubSpot` and `Crm\Pipedrive`), `Mappings`, `Admin\MappingEditor` ("Also create" section), `Sender`. The mapping gains `extras: { company?, task?, ticket? }`; each key, when present, holds `{ on, pairs: [ { crm_field, form_field } ] }` and `task` also `{ title }` (owner's text, up to 200 characters; the entry's values may not be inserted into it) and `ticket` only for HubSpot. At most one of each type per form, and the pairs of all extras together count toward the 30-field limit that applies to the mapping (F2). Each is made after the contact, in the order of *Steps* (F11):
-- **company** (HubSpot company; Pipedrive organization): the form field mapped to the company's name is required; a company with that exact name is looked up first and, when found, used and never changed; otherwise one is created from the pairs; then the contact is linked to it. How the lookup, the create and the link are requested is §15.13's open question.
-- **task:** one task for the contact with the owner's `title`, created with the contact linked. Fields beyond the title: none in v0.2.
-- **ticket (HubSpot only):** one ticket from the pairs, linked to the contact.
-
-Which CRM fields can be mapped for a company or ticket is decided as F1 decides for contacts, from the CRM's own field list for that record type, fetched when the owner opens that section for the first time and kept in `perfcrm_fields` under the record type (refreshed by Refresh fields); until fetched the section shows "Loading <CRM>'s <record> fields…", and with the answer failing, the message of F1's table for that answer. F9's kinds apply to those fields.
-
-States: *nothing ticked*: nothing changes, no extra request. *The token lacks the permission*: the field list's request answers 403 and the section says "Add the permission to the <CRM> app, then reload"; entries that reach this step become `failed` / `permission` (F11). *The mapped company-name value is empty on an entry*: the company step is skipped, not failed, and `left_out` holds `company`. *Contact id unknown*: as F11. Permission: administrator.
-
-Saving refuses, with 400 and the field named: a second extra of a type; `ticket` when Pipedrive is connected; a task title empty or over 200 characters; a company without a name field; any pair that breaks F2's per-field rules for the extra's own record type (a CRM field used twice, or not in that record type's list); more than 30 pairs in all.
-
-The Entries tab, the `fields` column and Copy diagnostics (counts only) mention extras only by step name. Privacy: the company name, task title and ticket values are personal data only as far as the owner mapped them; the exporter and eraser of F6 cover them through the same rows, and the eraser's CRM message already says the CRM's copy remains.
-
-Out of scope: updating a company, task or ticket; deals, owners, lists and workflows (Pro candidates); several tasks per entry; a task due date.
-
-- [ ] Given a company mapping and the lab finding no company named "Acme", then one lookup, one create and one link were made after the contact, and `steps` holds `contact`, `company` ids.
-- [ ] Given a company that exists, then no create is made, the existing company is linked, and nothing in it is changed.
-- [ ] Given a task with the title "Call back" and the contact created as `501`, then one task request is made linked to `501`, and the entry is `sent` after it.
-- [ ] Given Pipedrive connected, then saving a mapping with a ticket answers 400 and the editor does not offer one.
-- [ ] Given the field list request for companies answering 403, then the section shows the permission message, and an entry whose mapping asks for a company ends `failed` / `permission` with the contact still delivered.
-- [ ] Given an entry whose company name is empty, then no company request is made, the entry is still `sent`, and `left_out` holds `company`.
-- [ ] Given a mapping with extras switched off or with no extras key (all v0.1 mappings), then exactly the v0.1 requests are made.
-- [ ] Given 31 pairs across contact, company and ticket, then saving answers 400 and nothing changes.
-
 **v0.2 entry states.** Added to the table in §8 (no row there changes):
 
 | `status` | `reason` | Label shown | When | Fix shown |
 | --- | --- | --- | --- | --- |
 | `skipped` | `rule` | Not sent: a rule did not match | a rule of the mapping did not hold (F10) | "Change the form's rules if this entry should have been sent" |
-| `failed` | `permission` | Not delivered: permission missing | a step other than the contact was refused by HubSpot's 403 (F11) | "Add the permission to the <CRM> app, then press Resend" |
 
-`skipped` / `rule` rows hold no email address or values, as `skipped` rows never do. `failed` / `permission` is *undelivered* and is resent like `failed`.
+`skipped` / `rule` rows hold no email address or values, as `skipped` rows never do.
 
 ## 9. Design
 
@@ -645,19 +592,18 @@ Indexes: `(status, next_try)` for the job and the status header's counts; `(crea
 
 **v0.2 additions to §9.** Nothing above is reworded.
 
-- **Components added (7; 32 in all with the 25 above):** `Integrations\GravityForms`, `Integrations\ElementorForms`, `Integrations\NinjaForms`, `Integrations\FormidableForms` (F8, as the first three); `Rules` (F10: evaluates a mapping's rules, nothing else); `Convert` (F9: one value to one kind, nothing else); `Extras` (F11, F12: the request and the answer handling of a note, a company, a task and a ticket, through `Crm\Client`). `Crm\Client` gains the calls `note`, `company`, `task`, `ticket` and `lookup_contact`; `Crm\Fields` keeps kinds and options, and fields per record type.
-- **Data.** `perfcrm_mappings`: a mapping may hold `rules`, `note` and `extras` (F10 to F12); a mapping without them is a v0.1 mapping. `perfcrm_fields`: each field also has `kind` and, for choices, `options`; fields of the company and ticket record types are kept under their type; a list without kinds offers text only. Table `{prefix}perfcrm_entries` gains two nullable columns, added by the v0.2 migration (CORE C12; adding a column loses nothing, and the migration is idempotent): `steps` TEXT, a JSON object of step name → the CRM's id for the steps confirmed (ids only, never values); `left_out` TEXT, a JSON list of CRM field keys or step names whose value was left out (never values). New `reason` values: `rule` (with `skipped`), `permission` (with `failed`). Both columns are deleted with the row, and with the table on uninstall; nothing else changes in §9's data table or in what uninstall keeps.
-- **REST.** No new route. `POST /mappings` accepts the new keys and refuses as F10 to F12 say (400, the field named); Resend runs only a row's unconfirmed steps; `GET /forms/<source>/<form_id>/fields` answers for the four new sources.
-- **Hooks.** `perfcrm_should_send` is unchanged and runs after step 3a; `perfcrm_request_properties` keeps its meaning for the contact's properties only and runs once per try, before the contact request, as before; `perfcrm_entry_sent` fires when the last step is confirmed.
-- **Admin UI.** `assets/mapping.js` carries the rule rows and the "Note" and "Also create" sections inside its 15 KB budget; no new script, no new notice, no front-end output.
+- **Components added (4; 29 in all with the 25 above):** `Integrations\NinjaForms`, `Integrations\FormidableForms` (F8, as the first three); `Rules` (F10: evaluates a mapping's rules, nothing else); `Convert` (F9: one value to one kind, nothing else). `Crm\Fields` keeps each field's kind and options.
+- **Data.** `perfcrm_mappings`: a mapping may hold `rules` (F10); a mapping without it is a v0.1 mapping. `perfcrm_fields`: each field also has `kind` and, for choices, `options`; a list without kinds offers text only. Table `{prefix}perfcrm_entries` gains one nullable column, added by the v0.2 migration (CORE C12; adding a column loses nothing, and the migration is idempotent): `left_out` TEXT, a JSON list of CRM field keys whose value was left out (never values). New `reason` value: `rule` (with `skipped`). The column is deleted with the row, and with the table on uninstall; nothing else changes in §9's data table or in what uninstall keeps.
+- **REST.** No new route. `POST /mappings` accepts the rules and refuses as F10 says (400, the field named); `GET /forms/<source>/<form_id>/fields` answers for the two new sources.
+- **Hooks.** `perfcrm_should_send` is unchanged and runs after step 3a; `perfcrm_request_properties` keeps its meaning for the contact's properties only and runs once per try, before the contact request, as before; `perfcrm_entry_sent` fires when the entry is sent.
+- **Admin UI.** `assets/mapping.js` carries the rule rows inside its 15 KB budget; no new script, no new notice, no front-end output.
 - **Component → flows map, v0.2.**
 
 | Component (path) | Flows (§8) | Roles |
 | --- | --- | --- |
-| `src/Integrations/GravityForms.php`, `ElementorForms.php`, `NinjaForms.php`, `FormidableForms.php` | F8, F3 | administrator, logged-out visitor (submitting) |
+| `src/Integrations/NinjaForms.php`, `FormidableForms.php` | F8, F3 | administrator, logged-out visitor (submitting) |
 | `src/Rules.php` | F10, F3 | administrator, logged-out visitor (submitting) |
 | `src/Convert.php` | F9, F4 | administrator |
-| `src/Extras.php` | F11, F12, F4 | administrator |
 
 ## 10. Performance budget
 
@@ -678,11 +624,10 @@ Indexes: `(status, next_try)` for the job and the status header's counts; `(crea
 
 | Context | Budget | How measured |
 | --- | --- | --- |
-| The submission request of a mapped form with rules, a note or extras (F10 to F12) | the same queries as the v0.1 line (4, 6 and 8 or fewer; rules, note and extras are in the mappings already read); no HTTP request; rules read at most 5 fields through the reader | the same test, with a mapping that has 5 rules, a note and extras |
-| The submission request of a form of any of the four new plugins, mapped or not | as the v0.1 lines for a mapped and an unmapped form | the same test per plugin |
-| Front-end page, any page | +0 queries and no asset, with all seven integrations active | the org pain suite's front-end check |
-| `SendJob` with extras | still 20 entries or 20 seconds per batch; an entry's steps run one after the other, at most 5 steps and 9 requests (the contact's 2 at most, a lookup of its id 1, note 1, company 3, task 1, ticket 1); the 3-temporary-answers rule counts every request | job runner test with the lab |
-| The mapping editor (F9 to F12) | `mapping.js` still 15 KB or less gzipped; the record-type field lists are fetched once and kept, never on a page load of any other screen | the size check; a test of the editor's requests |
+| The submission request of a mapped form with rules (F10) | the same queries as the v0.1 line (4, 6 and 8 or fewer; rules are in the mappings already read); no HTTP request; rules read at most 5 fields through the reader | the same test, with a mapping that has 5 rules |
+| The submission request of a form of either new plugin, mapped or not | as the v0.1 lines for a mapped and an unmapped form | the same test per plugin |
+| Front-end page, any page | +0 queries and no asset, with all five integrations active | the org pain suite's front-end check |
+| The mapping editor (F9 and F10) | `mapping.js` still 15 KB or less gzipped; the record-type field lists are fetched once and kept, never on a page load of any other screen | the size check; a test of the editor's requests |
 
 ## 11. Compatibility
 
@@ -720,19 +665,17 @@ Indexes: `(status, next_try)` for the job and the status header's counts; `(crea
 
 Edge cases to test, each with its expected result: a name of one word mapped to "Full name" (`firstname` gets it, `lastname` is not sent); an email with upper-case letters and spaces around it (trimmed, sent as typed); a checkbox group with three ticked values mapped to a text field (sent as "a, b, c"); a value of 3,000 characters (cut to 2,000); the same person submitting twice within a second (two rows, two tries; the second is `sent` / `matched`, or an update when the mapping says `update`); a mapping deleted while its entry is `queued` (the entry becomes `failed` / `rejected` "This form is no longer mapped"); the form plugin deactivated while entries are `queued` (they are still sent); Disconnect while a batch is running (the batch's current entry finishes, the rest stay `queued`); the job runner on Action Scheduler and on plain WP-Cron; two submissions arriving while 9,999 rows exist (the table ends at 10,000); a Pipedrive field list of 501 fields (two pages, all offered).
 
-**v0.2 tests.** The lab gains recorded answers, in files ending `-derived` until a real account is recorded (§15.10 to §15.14): field lists with kinds and options; the note, company (lookup found and not found, create, link), task and ticket calls with 200, 400, 403, 429 and 500; the contact lookup by email. The product fixture gains one form in each of the four new plugins (name, email, phone, message, a country dropdown, a date, a consent checkbox, a file field).
+**v0.2 tests.** The lab gains recorded field lists with kinds and options, in files ending `-derived` until a real account is recorded (§15.10). The product fixture gains one form in each of the two new plugins (name, email, phone, message, a country dropdown, a date, a consent checkbox, a file field).
 
 | Flow # | Test (type, file) | Passes when |
 | --- | --- | --- |
-| F8 | PHPUnit `GravityFormsTest`, `ElementorFormsTest`, `NinjaFormsTest`, `FormidableFormsTest`; Playwright `submit.spec`, `mapping.spec` per plugin; the front-end check with all seven active | every F8 criterion for each plugin; Must never 6 and 8 hold |
+| F8 | PHPUnit `NinjaFormsTest`, `FormidableFormsTest`; Playwright `submit.spec`, `mapping.spec` per plugin; the front-end check with all five active | every F8 criterion for each plugin; Must never 6 and 8 hold |
 | F9 | PHPUnit `ConvertTest`, `FieldsTest`, `SenderTest` | every accepted and left-out case of the kinds table; a v0.1 field list offers text only; `left_out` holds keys, never values |
 | F10 | PHPUnit `RulesTest`, `CaptureTest`, `MappingsTest`; Playwright `mapping.spec` | every operator; 5 rules at most; `skipped` / `rule` rows hold no email address or values; a mapping without rules reads no extra field |
-| F11 | PHPUnit `ExtrasTest`, `SenderTest`, `LifecycleTest` (the migration, run twice); Playwright `entries.spec` | steps are resumed, never repeated; 403 gives `failed` / `permission` with the connection untouched; Resend runs only unconfirmed steps; the migration is idempotent and loses no row |
-| F12 | PHPUnit `ExtrasTest`, `MappingsTest`; Playwright `mapping.spec` | company found or created and linked; task; ticket for HubSpot only; the 30-pair total; no extra request for a v0.1 mapping |
 | Must never 3, 7 | PHPUnit `CaptureTest`, `SenderTest`; request log | only the named fields are read, stored and sent; the only hosts contacted are the connected CRM's; one request at a time |
 | §14 | upgrade suite | a v0.1 site upgraded keeps its mappings, entries and settings, and each v0.1 mapping behaves as before |
 
-Edge cases to test, each with its expected result: a rule on a field that is also the email field; a note field that is also a paired field; a number of "1.250,5" (left out: two separators); a `multi` value with a trailing comma; a company name that differs only by case from an existing one (a lookup on the exact name finds none: a company is created, as §15.13 allows); the contact created and the process stopped before the step was saved (the next try creates again and the CRM answers as for any repeat: `matched`, or an update); a mapping switched Off while an entry has steps left (they still run); the connection `broken` between two steps (the entry stays as it was, `steps` kept).
+Edge cases to test, each with its expected result: a rule on a field that is also the email field; a number of "1.250,5" (left out: two separators); a `multi` value with a trailing comma.
 
 ## 13. Privacy, security and outside connections
 
@@ -752,11 +695,11 @@ Edge cases to test, each with its expected result: a rule on a field that is als
 - **Security beyond STANDARDS §3:** the token is a secret (§3.6): autoload off, write-only in the UI and REST (the field is always shown empty), absent from every output, deleted on Disconnect and always on uninstall. The CRM hosts cannot be changed by input (§9), so no request can be pointed at another server. Values from visitors are stored as plain text, escaped on output, and sent as JSON strings; the CRM's error text is treated as untrusted and escaped. `Capture` runs for logged-out visitors but only inside the form plugins' own submission hooks, after their checks; it exposes no route of its own.
 
 **v0.2 additions to §13 and §14.**
-- **Outside connections: none new.** The hosts are the same two, built as §9 says. v0.2 adds requests to them, only for forms whose mapping asks for a note, a company, a task or a ticket, and only from the background job, once per step of an entry (Must never 2). The table in §13 gains the same two rows' wording: "the background job, once per step of an entry of a mapped form"; what is sent is the token, the contact's email address (only where a lookup or the note needs it) and the values the owner named in that section of the mapping. The readme's "External services" section is updated in the implementing issue.
-- **Personal data stored.** Nothing new in kind: the rule fields are read and never stored; the note's fields and the extras' fields are stored in `payload` until the CRM confirms the last step, like paired fields. `steps` holds ids only and `left_out` field keys only; both go with the row.
-- **Security.** The new record-type field lists and the CRM's error texts are escaped on output and treated as untrusted. A rule's `value`, a task's title and a note's text are plain text, escaped on output and sent as JSON strings.
-- **Upgrade.** The v0.2 migration (CORE C12) adds the `steps` and `left_out` columns to the table, once and idempotently; no row, option or mapping is changed, deleted or moved, and a v0.1 mapping needs no change. The field list is not refetched by the upgrade (no request on upgrade); kinds appear after Refresh fields. Downgrading to v0.1 leaves the two columns unused and loses nothing.
-- **Uninstall and deactivate:** unchanged; the new columns go with the table.
+- **Outside connections: none new.** The hosts are the same two, built as §9 says, and v0.2 adds no request to them.
+- **Personal data stored.** Nothing new in kind: the rule fields are read and never stored; the `left_out` column holds field keys only and goes with the row.
+- **Security.** A rule's `value` is plain text, escaped on output.
+- **Upgrade.** The v0.2 migration (CORE C12) adds the `left_out` column to the table, once and idempotently; no row, option or mapping is changed, deleted or moved, and a v0.1 mapping needs no change. The field list is not refetched by the upgrade (no request on upgrade); kinds appear after Refresh fields. Downgrading to v0.1 leaves the column unused and loses nothing.
+- **Uninstall and deactivate:** unchanged; the new column goes with the table.
 
 ## 14. Install, upgrade, deactivate, uninstall
 
@@ -776,13 +719,8 @@ Edge cases to test, each with its expected result: a rule on a field that is als
 6. **Pipedrive's answer shapes.** The reference read shows `success` and `data` but not the fields inside: the person's id in a create answer, the items of a search answer, each field's key, name and type in the field list, and the error text's key. Written from the published reference, unconfirmed; recorded from a real account before release. *The developer records real answers from a Pipedrive sandbox account for the lab (#31) before release.*
 7. **Pipedrive's company address.** The documentation's examples call `https://<company>.pipedrive.com/api/v2/…`; whether a wrong company address answers 404 or something else was not read. Written from the published reference, unconfirmed; recorded from a real account before release. *The developer records it (#31) and corrects F1's table before release.*
 8. **How each form plugin lists a form's fields** (for the editor and for leaving out file, password and payment fields) was not read from documentation. *The developer takes it from each plugin's source and names the calls in the integration's README.*
-9. **The four new form plugins' hooks.** For Gravity Forms, Elementor Forms, Ninja Forms and Formidable Forms: the "submission finished" hook, its arguments, how to tell a spam, invalid or draft submission, and how to list a form's fields were not read from documentation. *The developer takes each from the installed plugin's source in that plugin's integration issue, names the calls in the integration's README, and does not register the integration until they are confirmed (F8).*
+9. **The two new form plugins' hooks.** For Ninja Forms and Formidable Forms: the "submission finished" hook, its arguments, how to tell a spam, invalid or draft submission, and how to list a form's fields were not read from documentation. *The developer takes each from the installed plugin's source in that plugin's integration issue, names the calls in the integration's README, and does not register the integration until they are confirmed (F8).*
 10. **CRM field types and options.** How HubSpot's property types and Pipedrive's person-field types fall into F9's six kinds, where each field's options are in the field list, and the form each kind is sent in (a `multi` value, a `yesno` value, a date). Written from the rules in F9, unconfirmed. *The developer reads the published reference of each CRM and records answers from a test account for the lab, and corrects F9's table to match.*
-11. **The permission each extra step needs,** per CRM, and the text of a 403 that names it (notes, companies, tasks, tickets). Not in this document. *The developer takes them from each CRM's published reference, writes them in F11's editor text and the Connection tab, and records a 403 for the lab.*
-12. **A contact's id from HubSpot's 409** (whether the answer holds it) and the lookup by email address that gives it otherwise. *Recorded with §15.2 (#74); F11's wording is corrected to match.*
-13. **Companies.** How a company (HubSpot) or organization (Pipedrive) is looked up by exact name, created, and linked to a contact; whether a lookup by name is exact. *The developer reads the published reference and records the answers from a test account for the lab.*
-14. **Tasks and tickets.** The minimum fields a task and a ticket need, and how each is linked to the contact. *As 13; F12's "Fields beyond the title: none" is corrected if a ticket needs more.*
-
 ## 16. Sources
 
 - HubSpot All-In-One Marketing: https://wordpress.org/plugins/leadin/ (version 11.3.85, installs, ratings by star, requirements, the form-builder integrations it lists, the "Javascript snippet" FAQ; read 2026-12-19 from a copy stored 2026-12-18). Its review list https://wordpress.org/support/plugin/leadin/reviews/ and its two-star list (`?filter=2`), titles and dates only; its support forum https://wordpress.org/support/plugin/leadin/active/ (14 threads listed; 3 about a lost connection, 2 about pages not loading; read 2026-12-19).
