@@ -28,3 +28,9 @@
 .perfcrm [data-perfcrm-error][hidden], .perfcrm [data-perfcrm-max][hidden] { display: none; }
 .perfcrm-entries details summary { cursor: pointer; }
 .perfcrm-entries .column-attempts { width: 5em; }
+
+/* Core hides the list table's filter row below 782px; the state and form filters must stay usable on a phone (SPEC F5). */
+@media screen and (max-width: 782px) {
+	.perfcrm-entries .tablenav .actions { display: block; }
+	.perfcrm-entries .tablenav .actions select { width: 100%; margin: 0 0 6px; }
+}
