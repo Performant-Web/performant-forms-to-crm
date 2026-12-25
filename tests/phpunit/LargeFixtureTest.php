@@ -5,7 +5,6 @@
  * --exclude-group, which replaces any exclusion in phpunit.xml.dist, so the group can't be left out there.
  * Time is written to stderr as a trend; it is not asserted.
  *
- * @group large
  * @package Performant\FormsToCrm
  */
 
@@ -29,6 +28,10 @@ require_once __DIR__ . '/Support/SendFixtures.php';
 
 /**
  * The large product fixture through each screen tab, the jobs and a submission.
+ *
+ * The group is declared here, not in the file docblock: PHPUnit reads only the class's.
+ *
+ * @group large
  */
 class LargeFixtureTest extends WP_UnitTestCase {
 
@@ -187,6 +190,13 @@ class LargeFixtureTest extends WP_UnitTestCase {
 		}
 		add_filter( 'wpcf7_skip_spam_check', '__return_true' );
 		add_filter( 'pre_wp_mail', '__return_true' );
+		// Contact Form 7 connects to the filesystem on a submission and raises a notice when the web root isn't the test user's.
+		add_filter(
+			'filesystem_method',
+			static function () {
+				return 'direct';
+			}
+		);
 		$form = \WPCF7_ContactForm::get_template();
 		$form->set_title( 'Large' );
 		$form->set_properties( array( 'form' => '[text* your-name] [email* your-email] [submit]' ) );
