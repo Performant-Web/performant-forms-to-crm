@@ -229,15 +229,20 @@ check_phpunit() {
 	fi
 }
 
-# check_large: PHPUnit's large group, the nightly's SPEC §10 budgets. LargeFixtureTest
-# skips itself, with this message, when the command line doesn't ask for the group;
-# a skip here is a silent pass of the budgets, so it fails the check.
+# check_large: PHPUnit's large group, the nightly's SPEC §10 budgets. Any skip in
+# the group means a budget did not run (the guard, SAVEQUERIES, CF7 inactive), and
+# PHPUnit exits 0 on a skip, so a `Skipped:` in the summary fails the check. --verbose
+# makes PHPUnit print the skip reasons into the log.
 check_large() {
-	local log=phpunit-large.log counts
-	step phpunit "$log" "vendor/bin/phpunit --colors=never --group large"
+	local log=phpunit-large.log counts reason
+	step phpunit "$log" "vendor/bin/phpunit --colors=never --group large --verbose"
 	counts="$(grep -E '^(OK|OK, but|Tests: |No tests executed)' "$LOGS/$log" | tail -n1 || true)"
-	if grep -q 'Nightly only: run with --group large' "$LOGS/$log"; then
-		report FAIL "PHPUnit large" "a test skipped for the guard's reason, so the budgets didn't run" "$SECS"
+	if grep -q 'No tests executed' "$LOGS/$log"; then
+		report FAIL "PHPUnit large" "No tests executed, so the budgets didn't run" "$SECS"
+	elif grep -Eq '^Tests: .*Skipped: [0-9]+' "$LOGS/$log"; then
+		# The reason is the line after the first "1) Class::test" under "skipped test".
+		reason="$(awk '/^There w(as|ere) [0-9]+ skipped test/ { f = 1; next } f && /^1\) / { getline; print; exit }' "$LOGS/$log" || true)"
+		report FAIL "PHPUnit large" "a test skipped, so a budget didn't run${reason:+: $reason}" "$SECS"
 	elif [ "$STATUS" = 0 ]; then
 		report PASS "PHPUnit large" "${counts:-done}" "$SECS"
 	else
