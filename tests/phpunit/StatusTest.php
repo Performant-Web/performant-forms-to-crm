@@ -371,6 +371,30 @@ class StatusTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Resend all failed', $header( $render( 'forms' ) ), 'The other tabs keep the header\'s button.' );
 	}
 
+	public function test_the_entries_tab_keeps_dismiss_and_send_now_in_the_header() {
+		$this->connect();
+		$this->map();
+		$render = static function ( string $tab ): string {
+			$_GET['tab'] = $tab; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			ob_start();
+			Screen::render();
+			$html = (string) ob_get_clean();
+			unset( $_GET['tab'] );
+			return $html;
+		};
+		$header = static function ( string $html ): string {
+			preg_match( '/<div class="perfcrm-status.*?<\/div>/s', $html, $found );
+			return $found[0] ?? '';
+		};
+
+		$this->state( array( 'dropped' => 3 ) );
+		$this->assertStringContainsString( 'Dismiss', $header( $render( 'entries' ) ), 'Dismiss stays on the Entries tab; only Resend all failed is removed there.' );
+
+		$this->state( array( 'dropped' => 0 ) );
+		$this->rows( 'queued', 2, 1800 );
+		$this->assertStringContainsString( 'Send now', $header( $render( 'entries' ) ), 'Send now stays on the Entries tab.' );
+	}
+
 	public function test_the_foot_shows_on_the_empty_state_and_on_every_tab() {
 		$render = static function ( string $tab = '' ): string {
 			$_GET['tab'] = $tab; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
