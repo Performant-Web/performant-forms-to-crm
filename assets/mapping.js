@@ -38,6 +38,22 @@
 			form.querySelector( '[data-perfcrm-max]' ).hidden = ! full;
 		}
 
+		// The rule rows (F10): at most five, each value hidden for "is empty" and "is not empty".
+		var rules = form.querySelector( '[data-perfcrm-rules]' );
+		var ruleAdd = form.querySelector( '[data-perfcrm-rule-add]' );
+		var ruleMax = parseInt( rules.getAttribute( 'data-max-rules' ), 10 ) || 5;
+
+		function ruleLimit() {
+			var full = rules.querySelectorAll( '[data-perfcrm-rule]' ).length >= ruleMax;
+			ruleAdd.disabled = full;
+			form.querySelector( '[data-perfcrm-rule-max]' ).hidden = ! full;
+		}
+
+		function ruleValue( row ) {
+			var op = row.querySelector( '[name="rule_op"]' ).value;
+			row.querySelector( '[data-perfcrm-rule-value]' ).hidden = 'empty' === op || 'not_empty' === op;
+		}
+
 		function clear() {
 			form.querySelectorAll( '[data-perfcrm-error]' ).forEach( function ( slot ) {
 				slot.hidden = true;
@@ -45,7 +61,17 @@
 			} );
 		}
 
+		// A rule's error: the server names it as rules.<n>.<key>, or rules for the count.
+		function ruleSlot( field ) {
+			var match = /^rules\.(\d+)\./.exec( field || '' );
+			var row = match ? rules.querySelectorAll( '[data-perfcrm-rule]' )[ parseInt( match[ 1 ], 10 ) ] : null;
+			return row ? row.querySelector( '[data-perfcrm-error]' ) : null;
+		}
+
 		function slot( field ) {
+			if ( ruleSlot( field ) ) {
+				return ruleSlot( field );
+			}
 			var pairs = rows.querySelectorAll( '[data-perfcrm-pair]' );
 			var match = /^pairs\[(\d+)\]/.exec( field || '' );
 			var row = match ? pairs[ parseInt( match[ 1 ], 10 ) ] : null;
@@ -83,6 +109,15 @@
 					form_field: pair.querySelector( '[name="form_field"]' ).value,
 				} );
 			} );
+			var chosen = [];
+			rules.querySelectorAll( '[data-perfcrm-rule]' ).forEach( function ( row ) {
+				var op = row.querySelector( '[name="rule_op"]' ).value;
+				var rule = { form_field: row.querySelector( '[name="rule_field"]' ).value, op: op };
+				if ( 'empty' !== op && 'not_empty' !== op ) {
+					rule.value = row.querySelector( '[name="rule_value"]' ).value;
+				}
+				chosen.push( rule );
+			} );
 			var existing = form.querySelector( '[name="existing"]:checked' );
 			return {
 				source: form.getAttribute( 'data-source' ),
@@ -92,6 +127,7 @@
 				existing: existing ? existing.value : 'keep',
 				on: form.elements.on.checked,
 				pairs: pairs,
+				rules: chosen,
 			};
 		}
 
@@ -99,6 +135,26 @@
 			rows.appendChild( document.getElementById( 'perfcrm-pair-template' ).content.cloneNode( true ) );
 			limit();
 		} );
+		ruleAdd.addEventListener( 'click', function () {
+			var row = document.getElementById( 'perfcrm-rule-template' ).content.firstElementChild.cloneNode( true );
+			rules.appendChild( row );
+			ruleValue( row );
+			ruleLimit();
+		} );
+		rules.addEventListener( 'change', function ( event ) {
+			var row = event.target.closest( '[data-perfcrm-rule]' );
+			if ( row && event.target.name === 'rule_op' ) {
+				ruleValue( row );
+			}
+		} );
+		rules.addEventListener( 'click', function ( event ) {
+			var remove = event.target.closest( '[data-perfcrm-rule-remove]' );
+			if ( remove ) {
+				remove.closest( '[data-perfcrm-rule]' ).remove();
+				ruleLimit();
+			}
+		} );
+		rules.querySelectorAll( '[data-perfcrm-rule]' ).forEach( ruleValue );
 		rows.addEventListener( 'click', function ( event ) {
 			var remove = event.target.closest( '[data-perfcrm-remove]' );
 			if ( remove ) {
