@@ -7,6 +7,7 @@
 
 namespace Performant\FormsToCrm\Admin;
 
+use Performant\FormsToCrm\Crm\Fields;
 use Performant\FormsToCrm\Integrations\Integration;
 use Performant\FormsToCrm\Mappings;
 use Performant\FormsToCrm\Status;
@@ -34,11 +35,13 @@ final class MappingEditor {
 		/* translators: %s: the form's name. */
 		printf( '<h2>%s</h2>', esc_html( sprintf( __( 'Map %s', 'performant-forms-to-crm' ), $title ) ) );
 		printf(
-			'<form id="perfcrm-mapping" class="perfcrm-card perfcrm-editor" data-source="%s" data-form-id="%d" data-saved="%s" data-max="%d">',
+			'<form id="perfcrm-mapping" class="perfcrm-card perfcrm-editor" data-source="%s" data-form-id="%d" data-saved="%s" data-max="%d" data-note-date="%s" data-note-options="%s">',
 			esc_attr( $integration->source() ),
 			(int) $form_id,
 			esc_attr__( 'Mapping saved.', 'performant-forms-to-crm' ),
-			(int) Mappings::MAX_PAIRS
+			(int) Mappings::MAX_PAIRS,
+			esc_attr__( 'The form must send the date as YYYY-MM-DD', 'performant-forms-to-crm' ),
+			esc_attr__( "Only the CRM's own options are accepted", 'performant-forms-to-crm' )
 		);
 
 		$email = (string) ( $mapping['email_field'] ?? '' );
@@ -82,6 +85,7 @@ final class MappingEditor {
 		self::pair( $fields, '', '', '' );
 		echo '</template>';
 		self::error_slot( 'pairs' );
+		self::refresh_hint();
 		$full = count( $pairs ) >= Mappings::MAX_PAIRS;
 		printf(
 			'<p><button type="button" class="button" data-perfcrm-add%s>%s</button> <span data-perfcrm-max%s>%s</span></p></fieldset>',
@@ -89,6 +93,37 @@ final class MappingEditor {
 			esc_html__( 'Add a field', 'performant-forms-to-crm' ),
 			$full ? '' : ' hidden',
 			esc_html__( '30 fields at most', 'performant-forms-to-crm' )
+		);
+	}
+
+	/**
+	 * A field kind in plain words, or '' for a v0.1 list that has none.
+	 *
+	 * @param string $kind text, number, date, choice, multi or yesno.
+	 */
+	private static function kind_label( string $kind ): string {
+		$labels = array(
+			'text'   => __( 'Text', 'performant-forms-to-crm' ),
+			'number' => __( 'Number', 'performant-forms-to-crm' ),
+			'date'   => __( 'Date', 'performant-forms-to-crm' ),
+			'choice' => __( 'Dropdown', 'performant-forms-to-crm' ),
+			'multi'  => __( 'Multiple choice', 'performant-forms-to-crm' ),
+			'yesno'  => __( 'Yes/no', 'performant-forms-to-crm' ),
+		);
+		return $labels[ $kind ] ?? '';
+	}
+
+	/**
+	 * With a v0.1 field list only text fields are offered; say how to get the rest.
+	 */
+	private static function refresh_hint(): void {
+		if ( Fields::has_kinds() ) {
+			return;
+		}
+		printf(
+			'<p>%s <button type="button" class="button" data-perfcrm-action="/fields/refresh" data-perfcrm-method="POST">%s</button></p>',
+			esc_html__( 'Refresh fields to map more field types', 'performant-forms-to-crm' ),
+			esc_html__( 'Refresh fields', 'performant-forms-to-crm' )
 		);
 	}
 
@@ -117,11 +152,18 @@ final class MappingEditor {
 			}
 			printf( '<optgroup label="%s">', esc_attr( $label ) );
 			foreach ( $in as $field ) {
-				printf( '<option value="%s"%s>%s</option>', esc_attr( $field['key'] ), selected( $field['key'], $crm_field, false ), esc_html( $field['label'] ) );
+				$kind = Fields::has_kinds() ? self::kind_label( (string) ( $field['kind'] ?? '' ) ) : '';
+				printf(
+					'<option value="%s"%s%s>%s</option>',
+					esc_attr( $field['key'] ),
+					'' === $kind ? '' : ' data-kind="' . esc_attr( (string) $field['kind'] ) . '"',
+					selected( $field['key'], $crm_field, false ),
+					esc_html( '' === $kind ? $field['label'] : sprintf( '%s (%s)', $field['label'], $kind ) )
+				);
 			}
 			echo '</optgroup>';
 		}
-		echo '</select></label> <span aria-hidden="true">&larr;</span> <label>' . esc_html__( 'Form field', 'performant-forms-to-crm' ) . ' <select name="form_field"><option value="">' . esc_html__( 'Choose a field', 'performant-forms-to-crm' ) . '</option>';
+		echo '</select></label> <span class="description" data-perfcrm-note></span> <span aria-hidden="true">&larr;</span> <label>' . esc_html__( 'Form field', 'performant-forms-to-crm' ) . ' <select name="form_field"><option value="">' . esc_html__( 'Choose a field', 'performant-forms-to-crm' ) . '</option>';
 		self::form_options( $fields, $form_field );
 		echo '</select></label> <button type="button" class="button-link button-link-delete" data-perfcrm-remove>' . esc_html__( 'Remove', 'performant-forms-to-crm' ) . '</button>';
 		/* translators: %s: the CRM's name. */

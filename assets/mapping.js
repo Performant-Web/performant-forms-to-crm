@@ -59,6 +59,22 @@
 				: form.querySelector( '[data-perfcrm-error="' + ( field || '' ).replace( /[^a-z_]/g, '' ) + '"]' );
 		}
 
+		// Under a chosen date, dropdown or multiple-choice field, say what the CRM accepts.
+		function note( pair ) {
+			var option = pair.querySelector( '[name="crm_field"] option:checked' );
+			var kind = option ? option.getAttribute( 'data-kind' ) : '';
+			var text = 'date' === kind ? 'data-note-date' : 'choice' === kind || 'multi' === kind ? 'data-note-options' : '';
+			pair.querySelector( '[data-perfcrm-note]' ).textContent = text ? form.getAttribute( text ) : '';
+		}
+
+		rows.addEventListener( 'change', function ( event ) {
+			var pair = event.target.closest( '[data-perfcrm-pair]' );
+			if ( pair ) {
+				note( pair );
+			}
+		} );
+		rows.querySelectorAll( '[data-perfcrm-pair]' ).forEach( note );
+
 		function data() {
 			var pairs = [];
 			rows.querySelectorAll( '[data-perfcrm-pair]' ).forEach( function ( pair ) {
