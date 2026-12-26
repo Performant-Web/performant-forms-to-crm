@@ -58,8 +58,11 @@ class FixtureFormsTest extends WP_UnitTestCase {
 		$expected = array( 'cf7', 'fluentforms', 'wpforms' );
 		if ( function_exists( 'load_formidable_forms' ) ) {
 			$expected[] = 'formidable';
-			sort( $expected );
 		}
+		if ( defined( 'Ninja_Forms::VERSION' ) ) {
+			$expected[] = 'ninjaforms';
+		}
+		sort( $expected );
 		$this->assertSame( $expected, $keys );
 		foreach ( $ids as $id ) {
 			$this->assertGreaterThan( 0, $id );
@@ -73,6 +76,7 @@ class FixtureFormsTest extends WP_UnitTestCase {
 			'wpforms'     => 'Lab form (WPForms)',
 			'fluentforms' => 'Lab form (Fluent Forms)',
 			'formidable'  => 'Lab form (Formidable Forms)',
+			'ninjaforms'  => 'Lab form (Ninja Forms)',
 		);
 		foreach ( $ids as $source => $id ) {
 			$listed = wp_list_pluck( Forms::get( $source )->forms(), 'title', 'id' );
@@ -83,7 +87,7 @@ class FixtureFormsTest extends WP_UnitTestCase {
 	public function test_offered_fields_are_the_five_without_the_file_field(): void {
 		foreach ( $this->run_fixture() as $source => $id ) {
 			$fields = Forms::get( $source )->fields( $id );
-			if ( 'formidable' === $source ) {
+			if ( 'formidable' === $source || 'ninjaforms' === $source ) {
 				// Also a dropdown and a date, so seven without the file field.
 				$this->assertCount( 7, $fields, $source );
 				$this->assertSame( array( false, false, false, false, false, false, true ), wp_list_pluck( $fields, 'consent' ), $source );

@@ -14,3 +14,4 @@ parameters:
 		- tests/phpstan-wpcli-stubs.php
 		- tests/phpstan-wpforms-stubs.php
 		- tests/phpstan-formidable-stubs.php
+		- tests/phpstan-ninjaforms-stubs.php

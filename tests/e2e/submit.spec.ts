@@ -293,3 +293,100 @@ echo wp_json_encode( $out );`;
 		await expect.poll( () => rowsFor( email )[ 0 ]?.status ).toBe( 'sent' );
 	} );
 } );
+
+// A new source's main flow (SPEC F8, §12): a visitor submits a Ninja Forms form and the entry reaches HubSpot.
+test.describe.serial( 'A Ninja Forms entry reaches HubSpot (SPEC F8)', () => {
+	let formId = '';
+	let pageId = '';
+	let pageUrl = '';
+	let ids: { name: string; email: string; submit: string };
+	const email = 'ada.ninja@example.com';
+
+	test.beforeAll( async ( { browser, requestUtils } ) => {
+		if ( 'yes' !== wpCli( `eval 'echo defined( "Ninja_Forms::VERSION" ) ? "yes" : "no";'` ).trim() ) {
+			return;
+		}
+		testsCli(
+			`mkdir -p wp-content/mu-plugins && printf '%s\\n' '<?php' "require WP_PLUGIN_DIR . '/performant-forms-to-crm/tests/e2e/fixtures/crm-lab.php';" > ${ LAB } && rm -f wp-content/perfcrm-lab.json ${ REQUEST_LOG }`
+		);
+		wpCli( 'option delete perfcrm_connection perfcrm_token perfcrm_fields perfcrm_mappings perfcrm_state' );
+		wpCli( `eval 'Performant\\FormsToCrm\\Entries::delete_all();'` );
+
+		const admin = await browser.newPage();
+		await admin.goto( CONNECTION );
+		await admin.getByLabel( 'HubSpot access token' ).fill( TOKEN );
+		await admin.getByRole( 'button', { name: 'Connect', exact: true } ).first().click();
+		await expect( admin.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.' );
+		await admin.close();
+
+		const php = `<?php
+$form = Ninja_Forms()->form()->get();
+$form->update_setting( 'title', 'perfcrm ninja spec' );
+$form->save();
+$id  = (int) $form->get_id();
+$out = array( 'form' => $id );
+$order = 0;
+foreach ( array( 'name' => 'textbox', 'email' => 'email', 'submit' => 'submit' ) as $label => $type ) {
+	$field = Ninja_Forms()->form( $id )->field()->get();
+	$field->update_settings( array( 'type' => $type, 'label' => ucfirst( $label ), 'key' => $label . '_' . $id, 'order' => ++$order ) );
+	$field->save();
+	$out[ $label ] = (int) $field->get_id();
+}
+$action = Ninja_Forms()->form( $id )->action()->get();
+$action->update_settings( array( 'type' => 'successmessage', 'active' => 1, 'label' => 'Success', 'success_msg' => 'Thanks, we got it.' ) );
+$action->save();
+echo wp_json_encode( $out );`;
+		testsCli( `echo ${ Buffer.from( php ).toString( 'base64' ) } | base64 -d > wp-content/perfcrm-submit-setup.php` );
+		const made = JSON.parse( wpCli( 'eval-file wp-content/perfcrm-submit-setup.php' ).trim() );
+		testsCli( 'rm -f wp-content/perfcrm-submit-setup.php' );
+		formId = String( made.form );
+		ids = { name: String( made.name ), email: String( made.email ), submit: String( made.submit ) };
+		pageId = wpCli(
+			`post create --post_type=page --post_status=publish --post_title='perfcrm ninja spec' --post_content='[ninja_form id=${ formId }]' --porcelain`
+		).trim();
+		pageUrl = wpCli( `post list --post_type=page --post__in=${ pageId } --field=url` ).trim();
+		await requestUtils.rest( {
+			path: '/performant-crm/v1/mappings',
+			method: 'POST',
+			data: {
+				source: 'ninjaforms',
+				form_id: Number( formId ),
+				email_field: ids.email,
+				consent_field: '',
+				pairs: [ { crm_field: 'firstname', form_field: ids.name } ],
+			},
+		} );
+	} );
+
+	test.afterAll( () => {
+		if ( pageId ) {
+			wpCli( `post delete ${ pageId } --force` );
+			wpCli( `eval 'Ninja_Forms()->form( ${ formId } )->get()->delete();'` );
+		}
+		testsCli( `rm -f ${ LAB } wp-content/perfcrm-lab.json ${ REQUEST_LOG } wp-content/perfcrm-submit-setup.php` );
+		wpCli( 'option delete perfcrm_connection perfcrm_token perfcrm_fields perfcrm_mappings perfcrm_state' );
+		wpCli( `eval 'Performant\\FormsToCrm\\Entries::delete_all();'` );
+	} );
+
+	test( 'a submitted entry is queued without a request to HubSpot, then sent', async ( { browser, requestUtils } ) => {
+		test.skip( ! formId, 'Ninja Forms is not active.' );
+		testsCli( `rm -f ${ REQUEST_LOG }` );
+		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+		const guest = await context.newPage();
+		await guest.goto( pageUrl );
+		await guest.locator( `#nf-field-${ ids.name }` ).fill( 'Ada Visitor' );
+		await guest.locator( `#nf-field-${ ids.email }` ).fill( email );
+		await guest.locator( `#nf-field-${ ids.submit }` ).click();
+		await expect( guest.locator( '.nf-response-msg' ) ).toContainText( 'Thanks, we got it.' );
+		await context.close();
+
+		expect( hubspotRequests() ).toHaveLength( 0 );
+		await expect.poll( () => rowsFor( email ).length ).toBe( 1 );
+		expect( rowsFor( email )[ 0 ].status ).toBe( 'queued' );
+
+		await requestUtils.rest( { path: '/performant-crm/v1/send', method: 'POST' } );
+		await expect.poll( () => hubspotRequests().length ).toBe( 1 );
+		expect( hubspotRequests()[ 0 ].body?.properties ).toMatchObject( { email, firstname: 'Ada Visitor' } );
+		await expect.poll( () => rowsFor( email )[ 0 ]?.status ).toBe( 'sent' );
+	} );
+} );
