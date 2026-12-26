@@ -40,3 +40,21 @@ Left out of the fields offered: `input_file`, `input_image`, `input_password`, `
 | `do_action( 'wpforms_process_complete', $fields, $entry, $form_data, $entry_id )`; `$fields` is keyed by field id, each item with `value`; `$form_data['id']` is the form | `includes/class-process.php`, in `process_complete()`, called from `process()` only when there are no errors and the entry is not marked as spam (a spam entry that is stored gets `wpforms_process_anti_spam_entry_marked_as_spam` instead); the hook also fires in Lite, with `$entry_id` 0 |
 
 Left out of the fields offered: types `file-upload`, `camera`, `signature`, `password`, `payment-single`, `payment-multiple`, `payment-checkbox`, `payment-select`, `payment-total`, `payment-coupon`, `credit-card`, `stripe-credit-card`, `paypal-commerce`, `square`, `authorize_net`, `captcha`, and the layout-only `divider`, `html`, `content`, `pagebreak`, `entry-preview`, `layout`, `repeater`, `internal-information`. Consent: `checkbox` and `gdpr-checkbox`.
+
+## Formidable Forms (7.3, Lite)
+
+Read on 2026-12-26 against the plugin downloaded from wordpress.org (`formidable`, version 7.3).
+
+| What we use | Confirmed in |
+| --- | --- |
+| `load_formidable_forms()` (plugin is loaded). Formidable Forms defines no version constant; `FrmAppHelper::$plug_version` is `7.3`. | `formidable.php` |
+| `FrmForm::get_published_form_names( $query, array( 'limit' => n ) )`: objects with `id`, `name`, ordered by name, only published, non-template, non-child forms (since 7.0) | `classes/models/FrmForm.php` |
+| `FrmForm::getOne( $id )`: the form row (`is_template`) or null | `classes/models/FrmForm.php` |
+| `FrmField::get_all_for_form( $form_id )`: field objects (`id`, `name`, `type`) in field order | `classes/models/FrmField.php` |
+| `do_action( 'frm_after_create_entry', $entry_id, $form_id, array( 'is_child' => bool ) )` | `classes/models/FrmEntry.php`, `after_entry_created_actions()`, called after the entry's metas are saved |
+| `FrmEntry::getOne( $entry_id, true )`: the entry with `is_draft` and `metas` (field id => value) | `classes/models/FrmEntry.php` |
+| Status | `is_draft` is `0` submitted, `1` draft, `4` spam (`classes/helpers/FrmEntriesHelper.php`). The hook fires for all of them (spam is stored when the spam setting is "save"), so we capture only `is_draft` `0`, and skip child (repeater/embedded) entries. A submission with a validation error is never stored, so the hook does not fire. |
+
+A `name` field's value is an array with `first`, `middle`, `last`; the reader joins the non-empty parts with a space. Hidden fields are kept.
+
+Left out of the fields offered: `file`, `password`, `credit_card`, `product`, `quantity`, `total`, `stripe`, `paypal`, `captcha`, `submit`, `signature`, `user_id`, and the layout-only `html`, `divider`, `end_divider`, `break`, `form`, `summary`. Consent: `checkbox` and `gdpr`.

@@ -9,6 +9,7 @@ namespace Performant\FormsToCrm;
 
 use Performant\FormsToCrm\Integrations\ContactForm7;
 use Performant\FormsToCrm\Integrations\FluentForms;
+use Performant\FormsToCrm\Integrations\FormidableForms;
 use Performant\FormsToCrm\Integrations\Integration;
 use Performant\FormsToCrm\Integrations\WPForms;
 
@@ -18,11 +19,12 @@ use Performant\FormsToCrm\Integrations\WPForms;
 final class Forms {
 
 	/**
-	 * Source => [ integration class, the constant that shows the plugin is loaded ].
+	 * Source => [ integration class, the constant (or, with no constant, the function) that shows the plugin is loaded ].
 	 */
 	private const KNOWN = array(
 		'cf7'         => array( ContactForm7::class, 'WPCF7_VERSION' ),
 		'fluentforms' => array( FluentForms::class, 'FLUENTFORM_VERSION' ),
+		'formidable'  => array( FormidableForms::class, 'load_formidable_forms' ),
 		'wpforms'     => array( WPForms::class, 'WPFORMS_VERSION' ),
 	);
 
@@ -34,7 +36,7 @@ final class Forms {
 	public static function all(): array {
 		$active = array();
 		foreach ( self::KNOWN as $source => $known ) {
-			if ( defined( $known[1] ) ) {
+			if ( defined( $known[1] ) || function_exists( $known[1] ) ) {
 				$active[ $source ] = new $known[0]();
 			}
 		}
