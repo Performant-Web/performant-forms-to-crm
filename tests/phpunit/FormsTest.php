@@ -139,6 +139,12 @@ class FormsTest extends WP_UnitTestCase {
 		if ( defined( 'FLUENTFORM_VERSION' ) ) {
 			$expected[] = 'fluentforms';
 		}
+		if ( function_exists( 'load_formidable_forms' ) ) {
+			$expected[] = 'formidable';
+		}
+		if ( defined( 'Ninja_Forms::VERSION' ) ) {
+			$expected[] = 'ninjaforms';
+		}
 		if ( defined( 'WPFORMS_VERSION' ) ) {
 			$expected[] = 'wpforms';
 		}

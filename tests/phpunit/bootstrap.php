@@ -35,9 +35,12 @@ $perfcrm_wpforms = dirname( __DIR__, 3 ) . '/wpforms-lite/wpforms.php';
 // Formidable Forms (bin/dev up with FORMIDABLE=on, the default).
 $perfcrm_formidable = dirname( __DIR__, 3 ) . '/formidable/formidable.php';
 
+// Ninja Forms (bin/dev up with NINJA_FORMS=on, the default).
+$perfcrm_ninja = dirname( __DIR__, 3 ) . '/ninja-forms/ninja-forms.php';
+
 tests_add_filter(
 	'muplugins_loaded',
-	static function () use ( $perfcrm_woocommerce, $perfcrm_cf7, $perfcrm_fluent, $perfcrm_wpforms, $perfcrm_formidable ) {
+	static function () use ( $perfcrm_woocommerce, $perfcrm_cf7, $perfcrm_fluent, $perfcrm_wpforms, $perfcrm_formidable, $perfcrm_ninja ) {
 		// The dev-only CRM lab (SPEC §12): recorded HubSpot answers, a mail switch and the test clock.
 		require_once dirname( __DIR__ ) . '/e2e/fixtures/crm-lab.php';
 		if ( file_exists( $perfcrm_cf7 ) ) {
@@ -51,6 +54,9 @@ tests_add_filter(
 		}
 		if ( file_exists( $perfcrm_formidable ) ) {
 			require $perfcrm_formidable;
+		}
+		if ( file_exists( $perfcrm_ninja ) ) {
+			require $perfcrm_ninja;
 		}
 		if ( file_exists( $perfcrm_woocommerce ) ) {
 			require $perfcrm_woocommerce;
@@ -75,6 +81,16 @@ tests_add_filter(
 	static function () {
 		if ( class_exists( 'FrmMigrate' ) ) {
 			( new FrmMigrate() )->upgrade();
+		}
+	}
+);
+
+// Ninja Forms' tables in the test database (its activation creates them in the site's database, not this one).
+tests_add_filter(
+	'setup_theme',
+	static function () {
+		if ( class_exists( 'NF_Database_Migrations' ) ) {
+			( new NF_Database_Migrations() )->migrate();
 		}
 	}
 );

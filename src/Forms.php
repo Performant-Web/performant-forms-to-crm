@@ -11,6 +11,7 @@ use Performant\FormsToCrm\Integrations\ContactForm7;
 use Performant\FormsToCrm\Integrations\FluentForms;
 use Performant\FormsToCrm\Integrations\FormidableForms;
 use Performant\FormsToCrm\Integrations\Integration;
+use Performant\FormsToCrm\Integrations\NinjaForms;
 use Performant\FormsToCrm\Integrations\WPForms;
 
 /**
@@ -25,6 +26,7 @@ final class Forms {
 		'cf7'         => array( ContactForm7::class, 'WPCF7_VERSION' ),
 		'fluentforms' => array( FluentForms::class, 'FLUENTFORM_VERSION' ),
 		'formidable'  => array( FormidableForms::class, 'load_formidable_forms' ),
+		'ninjaforms'  => array( NinjaForms::class, 'Ninja_Forms::VERSION' ),
 		'wpforms'     => array( WPForms::class, 'WPFORMS_VERSION' ),
 	);
 

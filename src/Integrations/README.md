@@ -58,3 +58,20 @@ Read on 2026-12-26 against the plugin downloaded from wordpress.org (`formidable
 A `name` field's value is an array with `first`, `middle`, `last`; the reader joins the non-empty parts with a space. Hidden fields are kept.
 
 Left out of the fields offered: `file`, `password`, `credit_card`, `product`, `quantity`, `total`, `stripe`, `paypal`, `captcha`, `submit`, `signature`, `user_id`, and the layout-only `html`, `divider`, `end_divider`, `break`, `form`, `summary`. Consent: `checkbox` and `gdpr`.
+
+## Ninja Forms (3.16.4)
+
+Read on 2026-12-26 against the plugin downloaded from wordpress.org (`ninja-forms`, version 3.16.4; the same code is at github.com/Saturday-Drive/ninja-forms).
+
+| What we use | Confirmed in |
+| --- | --- |
+| `Ninja_Forms::VERSION` (plugin is loaded; a class constant, `3.16.4`) and the `Ninja_Forms()` function | `ninja-forms.php`, line 50 and line 1663 |
+| The forms: `SELECT id, title FROM {prefix}nf3_forms ORDER BY title, id LIMIT 500`, the table and columns Ninja Forms' own `NF_Database_Models_Form::get_form_list()` reads (since 3.16.3; `get_forms()` loads every form's settings one form at a time, so it is not used). Ninja Forms has no draft or unpublished form, so every stored form is listed. | `includes/Database/Models/Form.php`, `get_form_list()`, line 1143; `includes/Database/Migrations/Forms.php` (the table) |
+| `Ninja_Forms()->form( $id )->get()->get_settings()`: the form's settings (`title`); empty for a form that doesn't exist | `includes/Abstracts/ModelFactory.php`, `get()`, line 119; `includes/Abstracts/Model.php`, `get_settings()`, line 226 |
+| `Ninja_Forms()->form( $id )->get_fields()`: field models; `get_id()` and `get_settings()` give `type`, `label` and `order` (the form's order, which we sort by) | `includes/Abstracts/ModelFactory.php`, `get_fields()`, line 298; `includes/Abstracts/Model.php`, `get_id()`, line 176 |
+| `do_action( 'ninja_forms_after_submission', $data )`; `$data['form_id']` is the form, `$data['fields']` is keyed by field id, each item with `value`; `$data['settings']['is_preview']` marks a builder preview | `includes/AJAX/Controllers/Submission.php`, the last step of `process()`, line 869 |
+| Status | Ninja Forms stores no status that tells spam apart; it stops the request instead. Every refusal calls `_respond()`, which ends with `wp_die()`, before the hook: a field that fails validation (`validate_field()`, line 957, and the checks after it), a filled honeypot (`maybe_refuse_filled_honeypot()`, `HONEYPOT_FIELD` `nf-field-hp`), the unique field and submission limit checks, and an action that sets an error or halts (`maybe_halt()`, line 1003; Akismet sets `$data['errors']['form']['spam']` in `includes/Actions/Akismet.php`, line 103; reCAPTCHA and the spam question field are validation errors). So the hook fires only for an accepted, complete submission. We also skip a `$data` that carries `errors` and a builder preview, which is never stored. A submission paused by a payment action resumes in a later request and fires the hook then. |
+
+Ninja Forms has no multi-part name field (first and last name are separate fields), so no value is joined. Hidden fields are kept.
+
+Left out of the fields offered: `file_upload` (the File Uploads add-on), `password`, `passwordconfirm`, the payment and card types `creditcard`, `creditcardcvc`, `creditcardexpiration`, `creditcardfullname`, `creditcardnumber`, `creditcardzip`, `product`, `quantity`, `shipping`, `total`, `listmodifier`, the captchas `recaptcha`, `recaptcha_v3`, `hcaptcha`, `turnstile`, `spam`, the buttons `submit`, `timedsubmit`, `button`, `signature`, `repeater`, `unknown`, and the layout-only `html`, `hr`, `note`. Consent: `checkbox` and `terms`.

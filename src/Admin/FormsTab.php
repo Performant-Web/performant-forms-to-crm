@@ -27,6 +27,7 @@ final class FormsTab {
 		'wpforms'     => 'WPForms',
 		'fluentforms' => 'Fluent Forms',
 		'formidable'  => 'Formidable Forms',
+		'ninjaforms'  => 'Ninja Forms',
 	);
 
 	/**

@@ -1,8 +1,9 @@
 <?php
 /**
- * The product fixture's forms (SPEC §12): one lab form in each of Contact Form 7, WPForms, Fluent Forms and Formidable Forms, each
- * with name, email, phone, message, a consent checkbox and a file field (Formidable Forms also a dropdown and a date). Required by PHPUnit, or run with
- * `wp eval-file` by Playwright. Returns array( 'cf7' => id, 'wpforms' => id, 'fluentforms' => id, 'formidable' => id ), with a key
+ * The product fixture's forms (SPEC §12): one lab form in each of Contact Form 7, WPForms, Fluent Forms, Formidable Forms and Ninja Forms,
+ * each with name, email, phone, message, a consent checkbox and a file field (Formidable Forms and Ninja Forms also a dropdown and a date).
+ * Required by PHPUnit, or run with `wp eval-file` by Playwright. Returns array( 'cf7' => id, 'wpforms' => id, 'fluentforms' => id,
+ * 'formidable' => id, 'ninjaforms' => id ), with a key
  * only for each form plugin that is active.
  *
  * Idempotent: a form is found by its title and nothing is created again. A caller may set $perfcrm_inactive
@@ -129,6 +130,39 @@ $perfcrm_lab = array(
 						'options'       => $field[2]['options'] ?? '',
 					)
 				);
+			}
+			return $form_id;
+		},
+	),
+	'ninjaforms'  => array(
+		'title'  => 'Lab form (Ninja Forms)',
+		'create' => static function ( string $title ): int {
+			$form = Ninja_Forms()->form()->get();
+			$form->update_setting( 'title', $title );
+			$form->save();
+			$form_id = (int) $form->get_id();
+			$fields  = array(
+				array( 'textbox', 'name', 'Name' ),
+				array( 'email', 'email', 'Email' ),
+				array( 'phone', 'phone', 'Phone' ),
+				array( 'textarea', 'message', 'Message' ),
+				array( 'listcountry', 'country', 'Country' ),
+				array( 'date', 'date', 'Date' ),
+				array( 'checkbox', 'consent', 'I agree to be contacted.' ),
+				array( 'file_upload', 'attachment', 'Attachment' ),
+				array( 'submit', 'submit', 'Send' ),
+			);
+			foreach ( $fields as $order => $field ) {
+				$model = Ninja_Forms()->form( $form_id )->field()->get();
+				$model->update_settings(
+					array(
+						'type'  => $field[0],
+						'key'   => $field[1] . '_' . $form_id,
+						'label' => $field[2],
+						'order' => $order + 1,
+					)
+				);
+				$model->save();
 			}
 			return $form_id;
 		},
