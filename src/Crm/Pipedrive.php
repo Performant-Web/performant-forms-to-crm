@@ -63,7 +63,7 @@ final class Pipedrive implements Client {
 	 *
 	 * @param string               $token      The personal API token.
 	 * @param array<string, mixed> $connection Unused: the company comes from the constructor.
-	 * @return array<int, array{key:string, label:string, builtin:bool}>|WP_Error
+	 * @return array<int, array<string, mixed>>|WP_Error
 	 */
 	public function fetch_fields( string $token, array $connection ): array|WP_Error {
 		$fields = array();

@@ -126,7 +126,7 @@ class PipedriveTest extends WP_UnitTestCase {
 		$fields = $this->client()->fetch_fields( self::TOKEN, array() );
 
 		$this->assertSame(
-			array( 'name', 'first_name', 'last_name', 'phone', 'lab_varchar', 'lab_varchar_auto', 'lab_text', 'lab_phone' ),
+			array( 'name', 'first_name', 'last_name', 'phone', 'lab_varchar', 'lab_varchar_auto', 'lab_enum', 'lab_text', 'lab_phone', 'lab_date', 'lab_double' ),
 			array_column( $fields, 'key' )
 		);
 		$this->assertCount( 2, $this->urls );

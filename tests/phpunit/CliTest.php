@@ -197,7 +197,7 @@ class CliTest extends WP_UnitTestCase {
 		$result = Cli::status_result();
 		$this->assertSame( 0, $result[0] );
 		$this->assertTrue( $this->table_exists( $table ) );
-		$this->assertSame( '1', get_option( 'perfcrm_db_version' ) );
+		$this->assertSame( '2', get_option( 'perfcrm_db_version' ) );
 	}
 
 	public function test_status_says_so_when_the_table_cannot_be_created_on_multisite(): void {
@@ -230,7 +230,7 @@ class CliTest extends WP_UnitTestCase {
 		$recreated = Cli::list_result( array() );
 		$this->assertSame( array( 0, array( 'No entries.' ), array() ), $recreated );
 		$this->assertTrue( $this->table_exists( $table ) );
-		$this->assertSame( '1', get_option( 'perfcrm_db_version' ) );
+		$this->assertSame( '2', get_option( 'perfcrm_db_version' ) );
 	}
 
 	public function test_nothing_secret_is_printed(): void {

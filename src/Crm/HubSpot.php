@@ -43,7 +43,7 @@ final class HubSpot implements Client {
 	 *
 	 * @param string               $token      The private app's access token.
 	 * @param array<string, mixed> $connection Unused for HubSpot.
-	 * @return array<int, array{key:string, label:string, builtin:bool}>|WP_Error
+	 * @return array<int, array<string, mixed>>|WP_Error
 	 */
 	public function fetch_fields( string $token, array $connection ): array|WP_Error {
 		$response = Http::request(
