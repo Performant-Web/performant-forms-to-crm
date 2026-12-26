@@ -141,6 +141,29 @@ class SenderConvertTest extends WP_UnitTestCase {
 		$this->assertNoLeftOutValue( $entry );
 	}
 
+	public function test_hubspot_sends_numbers_as_plain_digits_never_in_exponent_form(): void {
+		$this->map_kinds(
+			array(
+				'f-number'    => 'age',
+				'f-employees' => 'employees',
+			)
+		);
+		list( , $entry ) = $this->send(
+			array_replace(
+				self::VALUES,
+				array(
+					'f-number'    => '1234567890.12345',
+					'f-employees' => '0,0000001',
+				)
+			)
+		);
+
+		$properties = $this->requests()[0]['body']['properties'];
+		$this->assertSame( '1234567890.12345', $properties['age'] );
+		$this->assertSame( '0.0000001', $properties['employees'] );
+		$this->assertSame( 'sent', $entry['status'] );
+	}
+
 	public function test_a_key_is_left_out_once_however_many_pairs_fail(): void {
 		$this->map_kinds( array( 'f-number' => 'age' ) );
 		$mappings                     = (array) get_option( 'perfcrm_mappings' );
