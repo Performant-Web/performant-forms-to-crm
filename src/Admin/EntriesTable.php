@@ -91,8 +91,10 @@ final class EntriesTable extends \WP_List_Table {
 	 *
 	 * @param array<string, string> $query The request's query arguments (status, form, s, paged).
 	 * @param bool                  $connected Whether a CRM is connected.
+	 * @param array<string, int>    $counts    Entries::count_by_status(), when the caller already has it: one query fewer.
 	 */
-	public static function render( array $query, bool $connected ): void {
+	public static function render( array $query, bool $connected, ?array $counts = null ): void {
+		$counts  = $counts ?? Entries::count_by_status();
 		$filters = array(
 			'status' => (string) ( $query['status'] ?? '' ),
 			'form'   => (string) ( $query['form'] ?? '' ),
@@ -101,11 +103,11 @@ final class EntriesTable extends \WP_List_Table {
 		$table   = new self( $filters, $connected );
 		$table->prepare_items( max( 1, (int) ( $query['paged'] ?? 1 ) ) );
 		echo '<div class="perfcrm-entries">';
-		$table->failed_buttons();
+		$table->failed_buttons( (int) ( $counts['failed'] ?? 0 ) );
 		if ( '' !== $table->error ) {
 			/* translators: %s: the database error. */
 			printf( '<p class="notice notice-error inline">%s</p>', esc_html( sprintf( __( 'The entries could not be loaded: %s', 'performant-forms-to-crm' ), $table->error ) ) );
-		} elseif ( 0 === $table->get_pagination_arg( 'total_items' ) && ! $table->filtered() && 0 === array_sum( Entries::count_by_status() ) ) {
+		} elseif ( 0 === $table->get_pagination_arg( 'total_items' ) && ! $table->filtered() && 0 === array_sum( $counts ) ) {
 			echo '<p>' . esc_html__( 'No entries yet. Entries appear here when a mapped form is submitted.', 'performant-forms-to-crm' ) . '</p>';
 		} else {
 			echo '<form method="get">';
@@ -152,9 +154,10 @@ final class EntriesTable extends \WP_List_Table {
 
 	/**
 	 * "Resend all failed (n)" and "Delete all failed (n)", when any row failed.
+	 *
+	 * @param int $failed How many rows failed.
 	 */
-	private function failed_buttons(): void {
-		$failed = Entries::count_by_status()['failed'] ?? 0;
+	private function failed_buttons( int $failed ): void {
 		if ( $failed < 1 ) {
 			return;
 		}

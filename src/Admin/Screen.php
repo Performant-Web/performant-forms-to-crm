@@ -96,7 +96,7 @@ final class Screen {
 				if ( null !== $connection ) {
 					self::alert_box();
 				}
-				EntriesTable::render( self::entries_query(), null !== $connection );
+				EntriesTable::render( self::entries_query(), null !== $connection, $counts );
 			} elseif ( 'forms' === $tab ) {
 				FormsTab::render( null, self::query( 'edit' ) );
 			} else {
