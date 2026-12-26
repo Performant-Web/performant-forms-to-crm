@@ -162,6 +162,21 @@ test.describe( 'Forms tab and mapping editor (F2)', () => {
 		await rules.nth( 1 ).getByLabel( 'Operator' ).selectOption( 'empty' );
 		await expect( rules.nth( 1 ).getByLabel( 'Value' ) ).toBeHidden();
 
+		// "Is empty" sends no value; a 400 naming rules.1.op shows inside row 2.
+		const isMappingSave = ( request: { method(): string; url(): string } ) => request.method() === 'POST' && request.url().includes( 'mappings' );
+		const sent = page.waitForRequest( isMappingSave );
+		await page.route( /mappings/, ( route ) => route.request().method() !== 'POST' ? route.fallback() : route.fulfill( {
+			status: 400,
+			contentType: 'application/json',
+			body: JSON.stringify( { code: 'perfcrm_invalid_mapping', message: 'Choose how to compare the field.', data: { status: 400, field: 'rules.1.op' } } ),
+		} ), { times: 1 } );
+		await editor.getByRole( 'button', { name: 'Save' } ).click();
+		const body = ( await sent ).postDataJSON();
+		expect( body.rules[ 0 ] ).toHaveProperty( 'value', 'Canada' );
+		expect( body.rules[ 1 ] ).toEqual( { form_field: '', op: 'empty' } );
+		await expect( rules.nth( 1 ) ).toContainText( 'Choose how to compare the field.' );
+		await expect( rules.nth( 0 ) ).not.toContainText( 'Choose how to compare the field.' );
+
 		for ( let i = 0; i < 5; i++ ) {
 			await rules.nth( 0 ).getByRole( 'button', { name: 'Remove' } ).click();
 		}
