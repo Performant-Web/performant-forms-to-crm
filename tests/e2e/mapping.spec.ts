@@ -55,14 +55,14 @@ test.describe( 'Forms tab and mapping editor (F2)', () => {
 		const editor = page.locator( '#perfcrm-mapping' );
 		await editor.getByLabel( 'Email field' ).selectOption( 'your-email' );
 		const choices: [ string, string ][] = [
-			[ 'Full name (split into first and last name)', 'your-name' ],
-			[ 'Favorite color', 'your-subject' ],
-			[ 'Phone number', 'your-message' ],
+			[ 'perfcrm:fullname', 'your-name' ],
+			[ 'favorite_color', 'your-subject' ],
+			[ 'phone', 'your-message' ],
 		];
 		const pairs = editor.locator( '[data-perfcrm-pairs] [data-perfcrm-pair]' );
 		for ( const [ index, [ crm, field ] ] of choices.entries() ) {
 			await editor.getByRole( 'button', { name: 'Add a field' } ).click();
-			await pairs.nth( index ).getByLabel( 'CRM field' ).selectOption( { label: crm } );
+			await pairs.nth( index ).getByLabel( 'CRM field' ).selectOption( crm );
 			await pairs.nth( index ).getByLabel( 'Form field' ).selectOption( field );
 		}
 		await editor.getByRole( 'button', { name: 'Save' } ).click();
@@ -93,5 +93,39 @@ test.describe( 'Forms tab and mapping editor (F2)', () => {
 		} );
 		await row.getByRole( 'button', { name: 'Delete' } ).click();
 		await expect( row ).toContainText( 'Not mapped' );
+	} );
+
+	test( 'a v0.1 field list offers text fields only until Refresh fields, then shows kinds and notes', async ( { page } ) => {
+		await page.goto( CONNECTION );
+		await page.getByLabel( 'HubSpot access token' ).fill( TOKEN );
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).first().click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.' );
+		// What a v0.1 install stored: no kinds.
+		wpCli( `eval '$o = get_option( "perfcrm_fields" ); foreach ( $o["fields"] as $i => $f ) { unset( $o["fields"][ $i ]["kind"], $o["fields"][ $i ]["options"] ); } update_option( "perfcrm_fields", $o, false );'` );
+
+		await page.goto( `${ FORMS }&edit=cf7:${ formId }` );
+		const editor = page.locator( '#perfcrm-mapping' );
+		await expect( editor ).toContainText( 'Refresh fields to map more field types' );
+		await editor.getByRole( 'button', { name: 'Add a field' } ).click();
+		await expect( editor.locator( '[name="crm_field"] option', { hasText: 'Lab date' } ) ).toHaveCount( 0 );
+
+		lab( [ 'properties-kinds-200' ] );
+		await editor.getByRole( 'button', { name: 'Refresh fields' } ).click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toBeVisible();
+		await page.goto( `${ FORMS }&edit=cf7:${ formId }` );
+		await expect( editor ).not.toContainText( 'Refresh fields to map more field types' );
+
+		await editor.getByLabel( 'Email field' ).selectOption( 'your-email' );
+		await editor.getByRole( 'button', { name: 'Add a field' } ).click();
+		await editor.getByRole( 'button', { name: 'Add a field' } ).click();
+		const pairs = editor.locator( '[data-perfcrm-pairs] [data-perfcrm-pair]' );
+		await pairs.nth( 0 ).getByLabel( 'CRM field' ).selectOption( { label: 'Lab date (Date)' } );
+		await expect( pairs.nth( 0 ) ).toContainText( 'The form must send the date as YYYY-MM-DD' );
+		await pairs.nth( 0 ).getByLabel( 'Form field' ).selectOption( 'your-subject' );
+		await pairs.nth( 1 ).getByLabel( 'CRM field' ).selectOption( { label: 'Lab choice (Dropdown)' } );
+		await expect( pairs.nth( 1 ) ).toContainText( "Only the CRM's own options are accepted" );
+		await pairs.nth( 1 ).getByLabel( 'Form field' ).selectOption( 'your-message' );
+		await editor.getByRole( 'button', { name: 'Save' } ).click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toHaveText( 'Mapping saved.' );
 	} );
 } );

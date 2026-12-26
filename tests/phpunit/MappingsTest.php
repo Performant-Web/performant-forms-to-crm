@@ -145,6 +145,42 @@ class MappingsTest extends WP_UnitTestCase {
 		$this->assertSame( $mapping, $response->get_data() );
 	}
 
+	public function test_pairs_to_every_kind_save_with_a_v02_list_and_not_with_a_v01_list(): void {
+		$kinds  = array( 'number', 'date', 'choice', 'multi', 'yesno' );
+		$fields = array();
+		foreach ( $kinds as $kind ) {
+			$fields[] = array(
+				'key'     => "k_$kind",
+				'label'   => $kind,
+				'builtin' => false,
+				'kind'    => $kind,
+			);
+		}
+		$pairs = array(
+			self::pair( 'k_number', 'your-subject' ),
+			self::pair( 'k_date', 'your-message' ),
+		);
+		$old   = array( self::pair( 'firstname', 'your-name' ) );
+
+		$first = array(
+			'key'     => 'firstname',
+			'label'   => 'First',
+			'builtin' => true,
+		);
+		Fields::store( array_merge( array( $first + array( 'kind' => 'text' ) ), $fields ) );
+		foreach ( $kinds as $kind ) {
+			$this->assertSame( 200, $this->save( array( 'pairs' => array( self::pair( "k_$kind", 'your-subject' ) ) ) )->get_status(), $kind );
+		}
+		$this->assertSame( 200, $this->save( array( 'pairs' => $pairs ) )->get_status() );
+
+		// The v0.1 list has no kinds: only its text fields are offered, a pair to any other key is refused by name.
+		Fields::store( array( $first ) );
+		$this->assertSame( 200, $this->save( array( 'pairs' => $old ) )->get_status() );
+		$response = $this->save( array( 'pairs' => array( self::pair( 'k_date', 'your-subject' ) ) ) );
+		$this->assertSame( 400, $response->get_status() );
+		$this->assertSame( 'pairs[0].crm_field', $response->get_data()['data']['field'] );
+	}
+
 	public function test_an_email_field_with_no_pairs_is_saved(): void {
 		$this->assertSame( 200, $this->save()->get_status() );
 	}
