@@ -79,6 +79,12 @@ final class Capture {
 			return;
 		}
 
+		$rules = (array) ( $mapping['rules'] ?? array() );
+		if ( array() !== $rules && ( self::rule_field_missing( $mapping, $rules ) || ! Rules::pass( $rules, $reader ) ) ) {
+			self::skip( $row, 'rule' );
+			return;
+		}
+
 		$values = self::values( (array) ( $mapping['pairs'] ?? array() ), $reader );
 		if ( ! apply_filters( 'perfcrm_should_send', true, $values + array( $email_field => $email ), $source, $form_id ) ) {
 			self::skip( $row, 'filter' );
@@ -98,10 +104,27 @@ final class Capture {
 	}
 
 	/**
+	 * Whether a rule names a field the form no longer has (F10).
+	 *
+	 * @param array<string, mixed> $mapping The mapping.
+	 * @param array<int, mixed>    $rules   Its rules.
+	 */
+	private static function rule_field_missing( array $mapping, array $rules ): bool {
+		$fields = Mappings::form_fields( (string) $mapping['source'], (int) $mapping['form_id'] );
+		$names  = null === $fields ? array() : array_column( $fields, 'name' );
+		foreach ( $rules as $rule ) {
+			if ( ! is_array( $rule ) || ! in_array( $rule['form_field'] ?? '', $names, true ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
 	 * Insert a skipped row: no email address, no values (F3).
 	 *
 	 * @param array<string, scalar> $row    The common columns.
-	 * @param string                $reason consent, email or filter.
+	 * @param string                $reason consent, email, rule or filter.
 	 */
 	private static function skip( array $row, string $reason ): void {
 		Entries::insert(
@@ -149,7 +172,7 @@ final class Capture {
 	 *
 	 * @param mixed $value The submitted value.
 	 */
-	private static function plain_text( $value ): string {
+	public static function plain_text( $value ): string {
 		if ( is_array( $value ) ) {
 			$value = implode( ', ', array_filter( array_map( array( self::class, 'plain_text' ), $value ), static fn( string $part ): bool => '' !== $part ) );
 		}

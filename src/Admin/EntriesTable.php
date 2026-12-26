@@ -380,6 +380,7 @@ final class EntriesTable extends \WP_List_Table {
 				$skipped = array(
 					'consent' => __( 'Not sent: box not ticked', 'performant-forms-to-crm' ),
 					'email'   => __( 'Not sent: no email address', 'performant-forms-to-crm' ),
+					'rule'    => __( 'Not sent: a rule did not match', 'performant-forms-to-crm' ),
 				);
 				return $skipped[ $reason ] ?? __( 'Not sent: stopped by a filter', 'performant-forms-to-crm' );
 			default:
@@ -425,6 +426,8 @@ final class EntriesTable extends \WP_List_Table {
 			}
 		} elseif ( 'skipped' === $item['status'] && 'email' === $reason ) {
 			$lines[] = __( 'Make the email field required in the form.', 'performant-forms-to-crm' );
+		} elseif ( 'skipped' === $item['status'] && 'rule' === $reason ) {
+			$lines[] = __( 'Change the form\'s rules if this entry should have been sent', 'performant-forms-to-crm' );
 		}
 		return implode( '', array_map( static fn( string $line ): string => '<p>' . esc_html( $line ) . '</p>', $lines ) );
 	}

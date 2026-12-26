@@ -245,6 +245,47 @@ class MappingsTest extends WP_UnitTestCase {
 		$this->assertSame( 200, $ok->get_status() );
 	}
 
+	/**
+	 * A rule.
+	 *
+	 * @param string      $field The form field.
+	 * @param string      $op    The operator.
+	 * @param string|null $value The value.
+	 * @return array<string, string>
+	 */
+	private static function rule( string $field, string $op, ?string $value = null ): array {
+		return array( 'form_field' => $field, 'op' => $op ) + ( null === $value ? array() : array( 'value' => $value ) ); // phpcs:ignore
+	}
+
+	public function test_rules_are_stored_and_a_v01_mapping_has_none(): void {
+		$plain = $this->save();
+		$this->assertSame( 200, $plain->get_status() );
+		$this->assertArrayNotHasKey( 'rules', Mappings::get( 'cf7', $this->form ) );
+
+		$this->save( array( 'rules' => array( self::rule( 'your-email', 'not_contains', '@example.com' ), self::rule( 'your-subject', 'empty' ) ) ) );
+		$this->assertCount( 2, Mappings::get( 'cf7', $this->form )['rules'] );
+		$this->save( array( 'rules' => array() ) );
+		$this->assertArrayNotHasKey( 'rules', Mappings::get( 'cf7', $this->form ) );
+	}
+
+	public function test_rule_refusals_name_the_field_and_change_nothing(): void {
+		$this->assert_refused( $this->save( array( 'rules' => array_fill( 0, 6, self::rule( 'your-name', 'not_empty' ) ) ) ), 'rules' );
+		$this->assert_refused( $this->save( array( 'rules' => array( self::rule( 'nope', 'not_empty' ) ) ) ), 'rules.0.form_field' );
+		$this->assert_refused( $this->save( array( 'rules' => array( self::rule( 'your-name', 'not_empty' ), self::rule( 'your-name', 'like', 'x' ) ) ) ), 'rules.1.op' );
+		$this->assert_refused( $this->save( array( 'rules' => array( self::rule( 'your-name', 'is', str_repeat( 'a', 201 ) ) ) ) ), 'rules.0.value' );
+		$this->assert_refused( $this->save( array( 'rules' => array( self::rule( 'your-name', 'empty', 'x' ) ) ) ), 'rules.0.value' );
+	}
+
+	public function test_attention_reports_a_missing_rule_field(): void {
+		$this->save( array( 'rules' => array( self::rule( 'your-message', 'not_empty' ) ) ) );
+		$mapping = Mappings::get( 'cf7', $this->form );
+		$this->assertSame( array(), Mappings::attention( $mapping ) );
+		$form = \WPCF7_ContactForm::get_instance( $this->form );
+		$form->set_properties( array( 'form' => '[text your-name] [email your-email] [acceptance your-consent] [submit]' ) );
+		$form->save();
+		$this->assertSame( array( 'rule_field_missing' ), Mappings::attention( $mapping ) );
+	}
+
 	public function test_attention_reports_what_changed(): void {
 		$this->save(
 			array(
