@@ -10,6 +10,7 @@ namespace Performant\FormsToCrm\Admin;
 use Performant\FormsToCrm\Crm\Fields;
 use Performant\FormsToCrm\Integrations\Integration;
 use Performant\FormsToCrm\Mappings;
+use Performant\FormsToCrm\Rules;
 use Performant\FormsToCrm\Status;
 
 /**
@@ -55,6 +56,7 @@ final class MappingEditor {
 
 		self::pairs( $mapping, $fields, $crm );
 		self::consent( $mapping, $fields, $names );
+		self::rules( $mapping, $fields, $names );
 		self::existing( (string) ( $mapping['existing'] ?? 'keep' ) );
 
 		printf(
@@ -188,6 +190,84 @@ final class MappingEditor {
 		self::gone( '' !== $consent && ! in_array( $consent, $names, true ), __( 'The consent field no longer exists in this form', 'performant-forms-to-crm' ) );
 		self::error_slot( 'consent_field' );
 		echo '</p>';
+	}
+
+	/**
+	 * "Only send when": up to five rules, all of which must match (F10).
+	 *
+	 * @param array<string, mixed>|null        $mapping The stored mapping.
+	 * @param array<int, array<string, mixed>> $fields  The form's fields.
+	 * @param string[]                         $names   The form's field names.
+	 */
+	private static function rules( ?array $mapping, array $fields, array $names ): void {
+		$rules = array_values( (array) ( $mapping['rules'] ?? array() ) );
+		echo '<fieldset class="perfcrm-rules"><legend>' . esc_html__( 'Only send when', 'performant-forms-to-crm' ) . '</legend>';
+		echo '<p class="description">' . esc_html__( 'All of these must match.', 'performant-forms-to-crm' ) . '</p>';
+		printf( '<div data-perfcrm-rules data-max-rules="%d">', (int) Rules::MAX_RULES );
+		foreach ( $rules as $rule ) {
+			$name = (string) ( $rule['form_field'] ?? '' );
+			self::rule( $fields, $name, (string) ( $rule['op'] ?? 'is' ), (string) ( $rule['value'] ?? '' ), ! in_array( $name, $names, true ) );
+		}
+		echo '</div><template id="perfcrm-rule-template">';
+		self::rule( $fields, '', 'is', '', false );
+		echo '</template>';
+		self::error_slot( 'rules' );
+		$full = count( $rules ) >= Rules::MAX_RULES;
+		printf(
+			'<p><button type="button" class="button" data-perfcrm-rule-add%s>%s</button> <span data-perfcrm-rule-max%s>%s</span></p></fieldset>',
+			disabled( $full, true, false ),
+			esc_html__( 'Add a rule', 'performant-forms-to-crm' ),
+			$full ? '' : ' hidden',
+			esc_html__( 'A form can have 5 rules at most.', 'performant-forms-to-crm' )
+		);
+	}
+
+	/**
+	 * One rule row: form field, operator, value (hidden for the two empty operators) and Remove.
+	 *
+	 * @param array<int, array<string, mixed>> $fields The form's fields.
+	 * @param string                           $name   The chosen form field.
+	 * @param string                           $op     The operator.
+	 * @param string                           $value  The value.
+	 * @param bool                             $gone   Whether the chosen field is no longer in the form.
+	 */
+	private static function rule( array $fields, string $name, string $op, string $value, bool $gone ): void {
+		echo '<div class="perfcrm-rule" data-perfcrm-rule><label>' . esc_html__( 'Form field', 'performant-forms-to-crm' ) . ' <select name="rule_field"><option value="">' . esc_html__( 'Choose a field', 'performant-forms-to-crm' ) . '</option>';
+		if ( $gone ) {
+			printf( '<option value="%1$s" selected>%1$s</option>', esc_attr( $name ) );
+		}
+		self::form_options( $fields, $name );
+		echo '</select></label> <label>' . esc_html__( 'Operator', 'performant-forms-to-crm' ) . ' <select name="rule_op">';
+		foreach ( self::operators() as $key => $label ) {
+			printf( '<option value="%s"%s>%s</option>', esc_attr( $key ), selected( $op, $key, false ), esc_html( $label ) );
+		}
+		printf(
+			'</select></label> <label data-perfcrm-rule-value%s>%s <input type="text" name="rule_value" maxlength="%d" value="%s"></label>',
+			in_array( $op, array( 'empty', 'not_empty' ), true ) ? ' hidden' : '',
+			esc_html__( 'Value', 'performant-forms-to-crm' ),
+			(int) Rules::MAX_VALUE,
+			esc_attr( $value )
+		);
+		echo ' <button type="button" class="button-link button-link-delete" data-perfcrm-rule-remove>' . esc_html__( 'Remove', 'performant-forms-to-crm' ) . '</button>';
+		self::gone( $gone, __( 'This field no longer exists in this form', 'performant-forms-to-crm' ) );
+		self::error_slot( '' );
+		echo '</div>';
+	}
+
+	/**
+	 * The operators, as the owner reads them.
+	 *
+	 * @return array<string, string>
+	 */
+	private static function operators(): array {
+		return array(
+			'is'           => __( 'is', 'performant-forms-to-crm' ),
+			'is_not'       => __( 'is not', 'performant-forms-to-crm' ),
+			'contains'     => __( 'contains', 'performant-forms-to-crm' ),
+			'not_contains' => __( 'does not contain', 'performant-forms-to-crm' ),
+			'empty'        => __( 'is empty', 'performant-forms-to-crm' ),
+			'not_empty'    => __( 'is not empty', 'performant-forms-to-crm' ),
+		);
 	}
 
 	/**

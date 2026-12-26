@@ -128,4 +128,46 @@ test.describe( 'Forms tab and mapping editor (F2)', () => {
 		await editor.getByRole( 'button', { name: 'Save' } ).click();
 		await expect( page.locator( '[data-perfcrm-notice]' ) ).toHaveText( 'Mapping saved.' );
 	} );
+
+	test( '"Only send when" rule rows: add, limit to 5, hide the value for "is empty", save and reopen, remove', async ( { page } ) => {
+		await page.goto( CONNECTION );
+		await page.getByLabel( 'HubSpot access token' ).fill( TOKEN );
+		await page.getByRole( 'button', { name: 'Connect', exact: true } ).first().click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.' );
+
+		await page.goto( `${ FORMS }&edit=cf7:${ formId }` );
+		const editor = page.locator( '#perfcrm-mapping' );
+		const rules = editor.locator( '[data-perfcrm-rule]' );
+		await editor.getByLabel( 'Email field' ).selectOption( 'your-email' );
+		await editor.getByRole( 'button', { name: 'Add a rule' } ).click();
+		await rules.nth( 0 ).getByLabel( 'Form field' ).selectOption( 'your-subject' );
+		await rules.nth( 0 ).getByLabel( 'Operator' ).selectOption( 'is' );
+		await rules.nth( 0 ).getByLabel( 'Value' ).fill( 'Canada' );
+		await editor.getByRole( 'button', { name: 'Save' } ).click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toHaveText( 'Mapping saved.' );
+
+		await page.goto( `${ FORMS }&edit=cf7:${ formId }` );
+		await expect( rules ).toHaveCount( 1 );
+		await expect( rules.nth( 0 ).getByLabel( 'Form field' ) ).toHaveValue( 'your-subject' );
+		await expect( rules.nth( 0 ).getByLabel( 'Operator' ) ).toHaveValue( 'is' );
+		await expect( rules.nth( 0 ).getByLabel( 'Value' ) ).toHaveValue( 'Canada' );
+
+		for ( let i = 1; i < 5; i++ ) {
+			await editor.getByRole( 'button', { name: 'Add a rule' } ).click();
+		}
+		await expect( rules ).toHaveCount( 5 );
+		await expect( editor.getByRole( 'button', { name: 'Add a rule' } ) ).toBeDisabled();
+		await expect( editor ).toContainText( 'A form can have 5 rules at most.' );
+
+		await rules.nth( 1 ).getByLabel( 'Operator' ).selectOption( 'empty' );
+		await expect( rules.nth( 1 ).getByLabel( 'Value' ) ).toBeHidden();
+
+		for ( let i = 0; i < 5; i++ ) {
+			await rules.nth( 0 ).getByRole( 'button', { name: 'Remove' } ).click();
+		}
+		await expect( rules ).toHaveCount( 0 );
+		await editor.getByRole( 'button', { name: 'Save' } ).click();
+		await expect( page.locator( '[data-perfcrm-notice]' ) ).toHaveText( 'Mapping saved.' );
+		expect( wpCli( 'option get perfcrm_mappings --format=json' ) ).not.toContain( '"rules"' );
+	} );
 } );
