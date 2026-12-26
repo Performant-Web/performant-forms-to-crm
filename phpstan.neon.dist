@@ -13,3 +13,4 @@ parameters:
 		- tests/phpstan-cf7-stubs.php
 		- tests/phpstan-wpcli-stubs.php
 		- tests/phpstan-wpforms-stubs.php
+		- tests/phpstan-formidable-stubs.php

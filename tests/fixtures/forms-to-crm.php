@@ -1,8 +1,8 @@
 <?php
 /**
- * The product fixture's forms (SPEC §12): one lab form in each of Contact Form 7, WPForms and Fluent Forms, each
- * with name, email, phone, message, a consent checkbox and a file field. Required by PHPUnit, or run with
- * `wp eval-file` by Playwright. Returns array( 'cf7' => id, 'wpforms' => id, 'fluentforms' => id ), with a key
+ * The product fixture's forms (SPEC §12): one lab form in each of Contact Form 7, WPForms, Fluent Forms and Formidable Forms, each
+ * with name, email, phone, message, a consent checkbox and a file field (Formidable Forms also a dropdown and a date). Required by PHPUnit, or run with
+ * `wp eval-file` by Playwright. Returns array( 'cf7' => id, 'wpforms' => id, 'fluentforms' => id, 'formidable' => id ), with a key
  * only for each form plugin that is active.
  *
  * Idempotent: a form is found by its title and nothing is created again. A caller may set $perfcrm_inactive
@@ -97,6 +97,40 @@ $perfcrm_lab = array(
 				)
 			);
 			return (int) $wpdb->insert_id;
+		},
+	),
+	'formidable'  => array(
+		'title'  => 'Lab form (Formidable Forms)',
+		'create' => static function ( string $title ): int {
+			$form_id = (int) FrmForm::create(
+				array(
+					'name'     => $title,
+					'form_key' => 'perfcrm-lab-formidable',
+					'status'   => 'published',
+				)
+			);
+			$fields  = array(
+				array( 'text', 'Name' ),
+				array( 'email', 'Email' ),
+				array( 'phone', 'Phone' ),
+				array( 'textarea', 'Message' ),
+				array( 'select', 'Country', array( 'options' => array( 'Germany', 'France' ) ) ),
+				array( 'date', 'Date' ),
+				array( 'checkbox', 'Consent', array( 'options' => array( 'I agree to be contacted.' ) ) ),
+				array( 'file', 'Attachment' ),
+			);
+			foreach ( $fields as $field ) {
+				FrmField::create(
+					array(
+						'form_id'       => $form_id,
+						'type'          => $field[0],
+						'name'          => $field[1],
+						'field_options' => array(),
+						'options'       => $field[2]['options'] ?? '',
+					)
+				);
+			}
+			return $form_id;
 		},
 	),
 );

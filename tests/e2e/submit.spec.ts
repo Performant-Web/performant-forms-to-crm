@@ -206,3 +206,90 @@ test.describe.serial( 'A Contact Form 7 entry reaches HubSpot (SPEC §12)', () =
 		expect( rowsFor( 'ada.inactive@example.com' ) ).toHaveLength( 0 );
 	} );
 } );
+
+// A new source's main flow (SPEC F8, §12): a visitor submits a Formidable Forms form and the entry reaches HubSpot.
+test.describe.serial( 'A Formidable Forms entry reaches HubSpot (SPEC F8)', () => {
+	let formId = '';
+	let pageId = '';
+	let pageUrl = '';
+	let ids: { name: string; email: string };
+	const email = 'ada.formidable@example.com';
+
+	test.beforeAll( async ( { browser, requestUtils } ) => {
+		if ( 'yes' !== wpCli( `eval 'echo function_exists( "load_formidable_forms" ) ? "yes" : "no";'` ).trim() ) {
+			return;
+		}
+		testsCli(
+			`mkdir -p wp-content/mu-plugins && printf '%s\\n' '<?php' "require WP_PLUGIN_DIR . '/performant-forms-to-crm/tests/e2e/fixtures/crm-lab.php';" > ${ LAB } && rm -f wp-content/perfcrm-lab.json ${ REQUEST_LOG }`
+		);
+		wpCli( 'option delete perfcrm_connection perfcrm_token perfcrm_fields perfcrm_mappings perfcrm_state' );
+		wpCli( `eval 'Performant\\FormsToCrm\\Entries::delete_all();'` );
+
+		const admin = await browser.newPage();
+		await admin.goto( CONNECTION );
+		await admin.getByLabel( 'HubSpot access token' ).fill( TOKEN );
+		await admin.getByRole( 'button', { name: 'Connect', exact: true } ).first().click();
+		await expect( admin.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.' );
+		await admin.close();
+
+		const php = `<?php
+$form = (int) FrmForm::create( array( 'name' => 'perfcrm formidable spec', 'status' => 'published' ) );
+$out  = array( 'form' => $form );
+foreach ( array( 'name' => 'text', 'email' => 'email' ) as $label => $type ) {
+	$out[ $label ] = (int) FrmField::create( array( 'form_id' => $form, 'type' => $type, 'name' => ucfirst( $label ), 'field_options' => array(), 'options' => '' ) );
+}
+echo wp_json_encode( $out );`;
+		testsCli( `echo ${ Buffer.from( php ).toString( 'base64' ) } | base64 -d > wp-content/perfcrm-submit-setup.php` );
+		const made = JSON.parse( wpCli( 'eval-file wp-content/perfcrm-submit-setup.php' ).trim() );
+		testsCli( 'rm -f wp-content/perfcrm-submit-setup.php' );
+		formId = String( made.form );
+		ids = { name: String( made.name ), email: String( made.email ) };
+		pageId = wpCli(
+			`post create --post_type=page --post_status=publish --post_title='perfcrm formidable spec' --post_content='[formidable id="${ formId }"]' --porcelain`
+		).trim();
+		pageUrl = wpCli( `post list --post_type=page --post__in=${ pageId } --field=url` ).trim();
+		await requestUtils.rest( {
+			path: '/performant-crm/v1/mappings',
+			method: 'POST',
+			data: {
+				source: 'formidable',
+				form_id: Number( formId ),
+				email_field: ids.email,
+				consent_field: '',
+				pairs: [ { crm_field: 'firstname', form_field: ids.name } ],
+			},
+		} );
+	} );
+
+	test.afterAll( () => {
+		if ( pageId ) {
+			wpCli( `post delete ${ pageId } --force` );
+			wpCli( `eval 'FrmForm::destroy( ${ formId } );'` );
+		}
+		testsCli( `rm -f ${ LAB } wp-content/perfcrm-lab.json ${ REQUEST_LOG } wp-content/perfcrm-submit-setup.php` );
+		wpCli( 'option delete perfcrm_connection perfcrm_token perfcrm_fields perfcrm_mappings perfcrm_state' );
+		wpCli( `eval 'Performant\\FormsToCrm\\Entries::delete_all();'` );
+	} );
+
+	test( 'a submitted entry is queued without a request to HubSpot, then sent', async ( { browser, requestUtils } ) => {
+		test.skip( ! formId, 'Formidable Forms is not active.' );
+		testsCli( `rm -f ${ REQUEST_LOG }` );
+		const context = await browser.newContext( { storageState: { cookies: [], origins: [] } } );
+		const guest = await context.newPage();
+		await guest.goto( pageUrl );
+		await guest.locator( `[name="item_meta[${ ids.name }]"]` ).fill( 'Ada Visitor' );
+		await guest.locator( `[name="item_meta[${ ids.email }]"]` ).fill( email );
+		await guest.locator( 'input[type="submit"], button[type="submit"]' ).first().click();
+		await expect( guest.locator( '.frm_message' ) ).toBeVisible();
+		await context.close();
+
+		expect( hubspotRequests() ).toHaveLength( 0 );
+		await expect.poll( () => rowsFor( email ).length ).toBe( 1 );
+		expect( rowsFor( email )[ 0 ].status ).toBe( 'queued' );
+
+		await requestUtils.rest( { path: '/performant-crm/v1/send', method: 'POST' } );
+		await expect.poll( () => hubspotRequests().length ).toBe( 1 );
+		expect( hubspotRequests()[ 0 ].body?.properties ).toMatchObject( { email, firstname: 'Ada Visitor' } );
+		await expect.poll( () => rowsFor( email )[ 0 ]?.status ).toBe( 'sent' );
+	} );
+} );

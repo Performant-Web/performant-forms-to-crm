@@ -142,7 +142,7 @@ class FormsTabTest extends WP_UnitTestCase {
 	}
 
 	public function test_no_supported_form_plugin_active() {
-		$this->assertStringContainsString( 'No supported form plugin is active. This version works with Contact Form 7, WPForms and Fluent Forms.', $this->html( array() ) );
+		$this->assertStringContainsString( 'No supported form plugin is active. This version works with Contact Form 7, WPForms, Fluent Forms and Formidable Forms.', $this->html( array() ) );
 	}
 
 	public function test_an_active_plugin_with_no_forms() {
