@@ -60,6 +60,7 @@ The exit code is 0 when it worked, 1 when the site cannot do it (no CRM connecte
 
 = 0.1.0 =
 * In development.
+* Number, date, dropdown, multiple-choice and yes/no CRM fields: each value is converted to the field's kind before it is sent ("1 250,5" becomes 1250.5; a dropdown matches an option's label or value; "No", "0", "false" and "off" mean no). A value that does not fit is left out of the request instead of making the CRM refuse the contact; the entry is still sent, and the Entries tab lists "Left out: <field labels>" (the field names only, never the values). The privacy export lists them as "Fields left out".
 * Rules (server side): a form's mapping can hold up to 5 "only send when" rules; an entry that fails one is listed as "Not sent: a rule did not match", and the Forms tab flags a rule whose field is gone from the form.
 * Upgrade: the entries table gains a `left_out` column, and Refresh fields now keeps each CRM field's kind (text, number, date, choice, multi, yes/no) and options. Nothing is sent differently yet.
 * The Entries table on a phone (390 px) shows each entry's email as its primary column, with its state under it and the Resend and Delete links, so a failed entry is recognisable without opening its row.

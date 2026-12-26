@@ -430,7 +430,7 @@ final class Entries {
 		list( $where, $values) = self::where( $filters );
 		$values[]              = max( 1, $per_page );
 		$values[]              = max( 0, $page - 1 ) * max( 1, $per_page );
-		$sql                   = "SELECT id, source, form_id, created, status, reason, attempts, next_try, crm, crm_id, crm_new, fields, last_code, last_error, email FROM {$table} WHERE {$where} ORDER BY created DESC, id DESC LIMIT %d OFFSET %d";
+		$sql                   = "SELECT id, source, form_id, created, status, reason, attempts, next_try, crm, crm_id, crm_new, fields, left_out, last_code, last_error, email FROM {$table} WHERE {$where} ORDER BY created DESC, id DESC LIMIT %d OFFSET %d";
 		$rows                  = self::quietly( fn() => $wpdb->get_results( $wpdb->prepare( $sql, $values ), ARRAY_A ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholders are built in where().
 		return is_array( $rows ) ? $rows : array();
 	}

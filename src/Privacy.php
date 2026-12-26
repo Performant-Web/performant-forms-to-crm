@@ -13,7 +13,7 @@ use Performant\FormsToCrm\Jobs\CleanupJob;
 
 /**
  * Exports and erases a person's rows by email address, 100 a page. Never exports the token,
- * the connection, the CRM's message text, the mapped fields, attempts or next try.
+ * the connection, the CRM's message text, the mapped fields, attempts or next try; of F9's left-out fields, only the keys.
  */
 final class Privacy {
 
@@ -146,6 +146,10 @@ final class Privacy {
 		);
 		if ( '' !== (string) ( $row['crm_id'] ?? '' ) ) {
 			$pairs[] = self::pair( __( 'CRM record number', 'performant-forms-to-crm' ), (string) $row['crm_id'] );
+		}
+		$left_out = null === ( $row['left_out'] ?? null ) ? null : json_decode( (string) $row['left_out'], true );
+		if ( is_array( $left_out ) && array() !== $left_out ) {
+			$pairs[] = self::pair( __( 'Fields left out', 'performant-forms-to-crm' ), implode( ', ', array_map( 'strval', $left_out ) ) );
 		}
 		$payload = null === ( $row['payload'] ?? null ) ? null : json_decode( (string) $row['payload'], true );
 		foreach ( is_array( $payload ) ? $payload : array() as $name => $value ) {
