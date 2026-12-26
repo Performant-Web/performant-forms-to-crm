@@ -139,8 +139,13 @@ final class FormsTab {
 	private static function row( string $plugin, string $source, int $id, string $title, ?array $mapping ): void {
 		$state = null === $mapping ? __( 'Not mapped', 'performant-forms-to-crm' ) : self::state( $mapping );
 		printf( '<tr data-perfcrm-form="%s"><td>%s</td><td>%s</td><td>%s', esc_attr( $source . ':' . $id ), esc_html( $title ), esc_html( $plugin ), esc_html( $state ) );
-		if ( null !== $mapping && array() !== Mappings::attention( $mapping ) ) {
+		$attention = null === $mapping ? array() : Mappings::attention( $mapping );
+		if ( array() !== $attention ) {
 			echo ' <strong class="perfcrm-attention">' . esc_html__( 'Needs attention', 'performant-forms-to-crm' ) . '</strong>';
+		}
+		// Only the rule reason gets a line of its own: the owner sees why the entries are being skipped (SPEC F10).
+		if ( in_array( 'rule_field_missing', $attention, true ) ) {
+			printf( ' <span class="perfcrm-gone">%s</span>', esc_html__( "A rule's field no longer exists in this form", 'performant-forms-to-crm' ) );
 		}
 		echo '</td><td>';
 		printf(

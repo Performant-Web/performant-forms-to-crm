@@ -198,6 +198,30 @@ class FormsTabTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'data-perfcrm-form=', $html );
 	}
 
+	public function test_a_rule_on_a_removed_field_needs_attention_and_says_why() {
+		$this->map(
+			array(
+				'rules' => array(
+					array(
+						'form_field' => 'gone',
+						'op'         => 'empty',
+					),
+				),
+			)
+		);
+		// esc_html encodes the apostrophe; the owner reads the decoded text.
+		$html = html_entity_decode( $this->html() );
+		$this->assertStringContainsString( 'Needs attention', $html );
+		$this->assertStringContainsString( "A rule's field no longer exists in this form", $html );
+	}
+
+	public function test_a_missing_email_needs_attention_without_the_rule_text() {
+		$this->map( array( 'email_field' => 'old-email' ) );
+		$html = html_entity_decode( $this->html() );
+		$this->assertStringContainsString( 'Needs attention', $html );
+		$this->assertStringNotContainsString( "A rule's field no longer exists", $html );
+	}
+
 	public function test_a_removed_email_or_consent_field_needs_attention_and_is_marked() {
 		$this->map(
 			array(

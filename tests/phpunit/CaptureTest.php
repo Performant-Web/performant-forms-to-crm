@@ -9,9 +9,10 @@
 
 namespace Performant\FormsToCrm\Tests;
 
+use Performant\FormsToCrm\Capture;
+use Performant\FormsToCrm\Core\Clock;
 use Performant\FormsToCrm\Core\Events;
 use Performant\FormsToCrm\Core\Jobs;
-use Performant\FormsToCrm\Core\Clock;
 use Performant\FormsToCrm\Entries;
 use Performant\FormsToCrm\Lifecycle;
 use Performant\FormsToCrm\Tests\Support\RealTables;
@@ -586,6 +587,47 @@ class CaptureTest extends WP_UnitTestCase {
 		);
 		$this->submit_ada();
 		$this->assert_skipped( 'rule' );
+	}
+
+	public function test_rules_on_a_field_already_read_cost_the_same_queries_as_no_rules(): void {
+		$this->map( $this->form );
+		$without = $this->our_queries( fn() => $this->submit_ada() );
+		Entries::delete_all();
+		$this->map_rules(
+			array_fill(
+				0,
+				5,
+				array(
+					'form_field' => 'your-name',
+					'op'         => 'not_empty',
+				)
+			)
+		);
+		$with = $this->our_queries( fn() => $this->submit_ada() );
+		$this->assertCount( 1, $this->rows() );
+		$this->assertSame( $without, $with, 'Rules add no query of their own (SPEC §10, the v0.2 budget).' );
+	}
+
+	public function test_a_mapping_without_rules_reads_only_the_v01_fields(): void {
+		$this->map( $this->form );
+		$values = array(
+			'your-name'    => 'Ada Lovelace',
+			'your-email'   => 'ada@example.com',
+			'your-subject' => 'Hello',
+		);
+		$read   = array();
+		Capture::submission(
+			'cf7',
+			$this->form,
+			static function ( string $name ) use ( &$read, $values ) {
+				$read[] = $name;
+				return $values[ $name ] ?? '';
+			}
+		);
+		$read = array_values( array_unique( $read ) );
+		sort( $read );
+		$this->assertSame( array( 'your-email', 'your-name' ), $read, 'Only the email and the paired fields are read (SPEC F10: nothing more than v0.1).' );
+		$this->assertCount( 1, $this->rows() );
 	}
 
 	public function test_budget_five_rules_stay_within_the_mapped_form_line(): void {
