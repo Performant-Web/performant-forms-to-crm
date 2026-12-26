@@ -17,21 +17,28 @@ const REQUEST_LOG = 'wp-content/perfcrm-lab-requests.jsonl';
 const SETUP = 'wp-content/perfcrm-conflicts-setup.php';
 const CF7_FORM = '<label>Name [text* your-name akismet:author]</label>\n<label>Email [email* your-email akismet:author_email]</label>\n[submit "Send"]';
 
+const CONFLICT_PLUGINS = [ 'litespeed-cache', 'akismet', 'elementor' ];
 const installed: string[] = [];
+const installOutput: Record< string, string > = {};
 
 /**
- * Install (if missing) and activate a conflict plugin, and prove it is active: a case that ran without it would
- * pass for the wrong reason. Only what this spec installs is removed again: Akismet, say, may be there already.
+ * Install the conflict plugins that are missing. Runs before the CRM lab is in place: the lab answers every host
+ * but the CRMs' with an error, wordpress.org included. Only what this spec installs is removed again.
  */
-function activate( slug: string ): void {
-	let said = '';
-	if ( ! wpCli( `plugin is-installed ${ slug } && echo yes` ).includes( 'yes' ) ) {
-		said = wpCli( `plugin install ${ slug } 2>&1` ).trim();
-		if ( wpCli( `plugin is-installed ${ slug } && echo yes` ).includes( 'yes' ) ) {
-			installed.push( slug );
+function installConflictPlugins(): void {
+	for ( const slug of CONFLICT_PLUGINS ) {
+		if ( ! wpCli( `plugin is-installed ${ slug } && echo yes` ).includes( 'yes' ) ) {
+			installOutput[ slug ] = wpCli( `plugin install ${ slug } 2>&1` ).trim();
+			if ( wpCli( `plugin is-installed ${ slug } && echo yes` ).includes( 'yes' ) ) {
+				installed.push( slug );
+			}
 		}
 	}
-	said += wpCli( `plugin activate ${ slug } 2>&1` ).trim();
+}
+
+/** Activate a conflict plugin and prove it is active: a case that ran without it would pass for the wrong reason. */
+function activate( slug: string ): void {
+	const said = `${ installOutput[ slug ] ?? '' } ${ wpCli( `plugin activate ${ slug } 2>&1` ).trim() }`;
 	expect( wpCli( `plugin is-active ${ slug } && echo active` ), `${ slug } must be installed (the stack needs downloads.wordpress.org); WP-CLI said: ${ said }` ).toContain( 'active' );
 }
 
@@ -101,6 +108,8 @@ test.describe( 'Plugin conflicts (SPEC §11)', () => {
 
 	test.beforeAll( async ( { browser, requestUtils } ) => {
 		test.setTimeout( 300_000 );
+		testsCli( `rm -f ${ LAB }` );
+		installConflictPlugins();
 		testsCli(
 			`mkdir -p wp-content/mu-plugins && printf '%s\\n' '<?php' "require WP_PLUGIN_DIR . '/performant-forms-to-crm/tests/e2e/fixtures/crm-lab.php';" "add_filter( 'pre_wp_mail', '__return_true', 20 );" > ${ LAB } && rm -f wp-content/perfcrm-lab.json ${ REQUEST_LOG }`
 		);
