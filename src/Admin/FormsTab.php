@@ -61,7 +61,7 @@ final class FormsTab {
 	private static function lists( array $integrations ): void {
 		$mappings = Mappings::all();
 		if ( array() === $integrations ) {
-			printf( '<p>%s</p>', esc_html__( 'No supported form plugin is active. This version works with Contact Form 7, WPForms, Fluent Forms and Formidable Forms.', 'performant-forms-to-crm' ) );
+			printf( '<p>%s</p>', esc_html__( 'No supported form plugin is active. This version works with Contact Form 7, WPForms, Fluent Forms, Ninja Forms and Formidable Forms.', 'performant-forms-to-crm' ) );
 		}
 		$listed = array();
 		foreach ( $integrations as $source => $integration ) {

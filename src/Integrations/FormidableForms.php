@@ -11,7 +11,7 @@ namespace Performant\FormsToCrm\Integrations;
  * Formidable Forms (Lite and Pro): which forms exist, which fields can be mapped, and its finished submissions.
  * The hooks and calls used are confirmed in src/Integrations/README.md.
  */
-final class FormidableForms implements Integration {
+class FormidableForms implements Integration {
 
 	/**
 	 * Field types that are never offered: files, passwords, payment and card fields, captchas, the submit button,
@@ -58,7 +58,7 @@ final class FormidableForms implements Integration {
 	 *
 	 * @var array<int, array{0: string, 1: string}>
 	 */
-	private const CALLS = array(
+	protected const CALLS = array(
 		array( 'FrmForm', 'get_published_form_names' ),
 		array( 'FrmForm', 'getOne' ),
 		array( 'FrmField', 'get_all_for_form' ),
@@ -98,8 +98,8 @@ final class FormidableForms implements Integration {
 		if ( ! $this->is_active() ) {
 			return false;
 		}
-		foreach ( self::CALLS as $call ) {
-			if ( ! is_callable( $call ) ) { // @phpstan-ignore function.alreadyNarrowedType (the stubs make it true; a real install may lack a method)
+		foreach ( static::CALLS as $call ) {
+			if ( ! is_callable( $call ) ) {
 				return false;
 			}
 		}
