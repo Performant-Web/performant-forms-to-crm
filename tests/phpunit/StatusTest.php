@@ -345,6 +345,32 @@ class StatusTest extends WP_UnitTestCase {
 		$this->assertSame( '1 form needs attention.', Status::header()['text'] );
 	}
 
+	public function test_the_entries_tab_header_does_not_repeat_resend_all_failed() {
+		$this->connect();
+		$this->map();
+		$this->rows( 'failed', 2 );
+		$render = static function ( string $tab ): string {
+			$_GET['tab'] = $tab; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			ob_start();
+			Screen::render();
+			$html = (string) ob_get_clean();
+			unset( $_GET['tab'] );
+			return $html;
+		};
+		$header = static function ( string $html ): string {
+			preg_match( '/<div class="perfcrm-status.*?<\/div>/s', $html, $found );
+			return $found[0] ?? '';
+		};
+
+		$entries = $render( 'entries' );
+		$this->assertStringContainsString( '2 entries could not be delivered.', $header( $entries ) );
+		$this->assertStringContainsString( 'See them', $header( $entries ) );
+		$this->assertStringNotContainsString( 'Resend all failed', $header( $entries ), 'The Entries tab already offers it above the table.' );
+		$this->assertStringContainsString( 'Resend all failed (2)', $entries );
+
+		$this->assertStringContainsString( 'Resend all failed', $header( $render( 'forms' ) ), 'The other tabs keep the header\'s button.' );
+	}
+
 	public function test_the_foot_shows_on_the_empty_state_and_on_every_tab() {
 		$render = static function ( string $tab = '' ): string {
 			$_GET['tab'] = $tab; // phpcs:ignore WordPress.Security.NonceVerification.Recommended

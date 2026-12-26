@@ -74,9 +74,14 @@ final class Screen {
 			wp_prime_option_caches( array( Connection::OPTION, Connection::STATE_OPTION, Connection::MAPPINGS, Lifecycle::KEEP_OPTION, 'perfcrm_settings', Events::OPTION, 'stylesheet_root' ) );
 		}
 		$counts     = Entries::count_by_status();
-		$header     = Status::header( $counts );
 		$connection = Connection::get();
 		$empty      = null === $connection && array() === Mappings::all() && 0 === array_sum( $counts );
+		$tab        = self::tab( null !== $connection, array_sum( $counts ) > 0 );
+		$header     = Status::header( $counts );
+		if ( 'entries' === $tab ) {
+			// The list below has its own counted "Resend all failed (n)" (F5); the header's copy would be a second one.
+			unset( $header['action'] );
+		}
 
 		echo '<div class="wrap perfcrm">';
 		echo '<h1>' . esc_html__( 'Forms to CRM', 'performant-forms-to-crm' ) . '</h1>';
@@ -85,9 +90,7 @@ final class Screen {
 		if ( $empty ) {
 			ConnectionTab::choices();
 		} else {
-			$has_entries = array_sum( $counts ) > 0;
-			$tab         = self::tab( null !== $connection, $has_entries );
-			self::tabs( $tab, null !== $connection || $has_entries );
+			self::tabs( $tab, null !== $connection || array_sum( $counts ) > 0 );
 			if ( 'entries' === $tab ) {
 				if ( null !== $connection ) {
 					self::alert_box();
