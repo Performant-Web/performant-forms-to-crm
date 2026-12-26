@@ -93,10 +93,10 @@ final class Pipedrive implements Client {
 	/**
 	 * Search for the person, then create, update or leave it (F4, *Building the request*).
 	 *
-	 * @param string                $token      The personal API token.
-	 * @param string                $email      The entry's email address.
-	 * @param array<string, string> $properties Field key => text, `email` included.
-	 * @param string                $existing   `keep` or `update`.
+	 * @param string               $token      The personal API token.
+	 * @param string               $email      The entry's email address.
+	 * @param array<string, mixed> $properties Field key => text, or a wire() value; `email` included.
+	 * @param string               $existing   `keep` or `update`.
 	 * @return array{outcome:string, code:int, crm_id:?string, crm_new:?int, message:string}
 	 */
 	public function send( string $token, string $email, array $properties, string $existing ): array {
@@ -137,11 +137,28 @@ final class Pipedrive implements Client {
 	}
 
 	/**
+	 * Pipedrive's API v2 takes typed custom-field values: a number as a number, a date as YYYY-MM-DD, a single
+	 * option as its integer id, several options as a list of ids, and a yes/no as a boolean.
+	 *
+	 * @param string $kind  The field's kind.
+	 * @param mixed  $value The converted value.
+	 */
+	public function wire( string $kind, mixed $value ): mixed {
+		switch ( $kind ) {
+			case 'choice':
+				return (int) $value;
+			case 'multi':
+				return array_map( 'intval', (array) $value );
+		}
+		return $value;
+	}
+
+	/**
 	 * Create the person.
 	 *
-	 * @param string                $token      The token.
-	 * @param string                $email      The email address.
-	 * @param array<string, string> $properties The values.
+	 * @param string               $token      The token.
+	 * @param string               $email      The email address.
+	 * @param array<string, mixed> $properties The values.
 	 * @return array{outcome:string, code:int, crm_id:?string, crm_new:?int, message:string}
 	 */
 	private function create( string $token, string $email, array $properties ): array {
@@ -170,10 +187,10 @@ final class Pipedrive implements Client {
 	/**
 	 * Update the found person with the name and custom fields only.
 	 *
-	 * @param string                $token      The token.
-	 * @param string                $id         The person's id.
-	 * @param array<string, string> $properties The values.
-	 * @param int                   $code       The search's status, for a person with nothing to update.
+	 * @param string               $token      The token.
+	 * @param string               $id         The person's id.
+	 * @param array<string, mixed> $properties The values.
+	 * @param int                  $code       The search's status, for a person with nothing to update.
 	 * @return array{outcome:string, code:int, crm_id:?string, crm_new:?int, message:string}
 	 */
 	private function update( string $token, string $id, array $properties, int $code ): array {
@@ -194,25 +211,25 @@ final class Pipedrive implements Client {
 	/**
 	 * The name rule, the phone and the custom fields, from the non-empty values.
 	 *
-	 * @param array<string, string> $properties The values.
-	 * @return array{name:string, phone:string, custom:array<string, string>}
+	 * @param array<string, mixed> $properties The values.
+	 * @return array{name:string, phone:string, custom:array<string, mixed>}
 	 */
 	private static function parts( array $properties ): array {
 		$values = array();
 		foreach ( $properties as $key => $value ) {
-			if ( 'email' !== $key && '' !== trim( (string) $value ) ) {
-				$values[ (string) $key ] = (string) $value;
+			if ( 'email' !== $key && ( ! is_string( $value ) || '' !== trim( $value ) ) ) {
+				$values[ (string) $key ] = $value;
 			}
 		}
-		$first = $values['first_name'] ?? '';
-		$last  = $values['last_name'] ?? '';
-		$name  = $values['name'] ?? '';
+		$first = (string) ( $values['first_name'] ?? '' );
+		$last  = (string) ( $values['last_name'] ?? '' );
+		$name  = (string) ( $values['name'] ?? '' );
 		if ( '' === $name && '' !== $first && '' !== $last ) {
 			$name = $first . ' ' . $last;
 		} elseif ( '' === $name ) {
 			$name = $first . $last;
 		}
-		$phone = $values['phone'] ?? '';
+		$phone = (string) ( $values['phone'] ?? '' );
 		unset( $values['name'], $values['first_name'], $values['last_name'], $values['phone'] );
 		return array(
 			'name'   => $name,

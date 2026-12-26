@@ -77,6 +77,19 @@ class PrivacyTest extends WP_UnitTestCase {
 		$this->assertStringNotContainsString( 'CRM says no', $encoded );
 	}
 
+	public function test_the_exporter_lists_the_keys_left_out(): void {
+		$this->insert(
+			'ada@example.com',
+			'sent',
+			array(
+				'crm_id'   => '501',
+				'left_out' => '["age","start"]',
+			)
+		);
+		$pairs = $this->pairs( Privacy::export( 'ada@example.com', 1 )['data'][0] );
+		$this->assertSame( 'age, start', $pairs['Fields left out'] );
+	}
+
 	public function test_the_eraser_deletes_the_addresss_rows_and_names_the_crm_once() {
 		$ids = $this->seed();
 

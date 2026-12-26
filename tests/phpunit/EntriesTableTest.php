@@ -9,6 +9,7 @@ namespace Performant\FormsToCrm\Tests;
 
 use Performant\FormsToCrm\Admin\EntriesTable;
 use Performant\FormsToCrm\Admin\Screen;
+use Performant\FormsToCrm\Crm\Fields;
 use Performant\FormsToCrm\Entries;
 use Performant\FormsToCrm\Forms;
 use Performant\FormsToCrm\Tests\Support\SendFixtures;
@@ -138,6 +139,30 @@ class EntriesTableTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'Invalid property', $html );
 		$this->assertStringContainsString( 'Resend all failed (3)', $html );
 		$this->assertStringContainsString( 'Delete all failed (3)', $html );
+	}
+
+	public function test_a_sent_row_names_the_fields_left_out_by_label(): void {
+		$this->assertStringNotContainsString( 'Left out:', $this->html(), 'Rows whose left_out is NULL show nothing new.' );
+		$fields             = Fields::stored();
+		$fields[2]['label'] = 'Company <b>';
+		Fields::store( $fields );
+		Entries::insert(
+			array(
+				'source'   => 'cf7',
+				'form_id'  => 1,
+				'created'  => gmdate( 'Y-m-d H:i:s' ),
+				'status'   => 'sent',
+				'crm'      => 'hubspot',
+				'crm_id'   => '777',
+				'crm_new'  => 1,
+				'email'    => 'left@example.com',
+				'fields'   => '["email"]',
+				'left_out' => '["company","gone_key"]',
+			)
+		);
+		$html = $this->html( array( 's' => 'left@example.com' ) );
+		$this->assertStringContainsString( 'Left out: Company &lt;b&gt;, gone_key', $html );
+		$this->assertStringContainsString( 'Sent (created)', $html );
 	}
 
 	public function test_an_inactive_plugin_shows_its_name_not_its_source() {

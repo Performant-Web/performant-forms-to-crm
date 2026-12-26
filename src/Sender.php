@@ -8,6 +8,7 @@
 namespace Performant\FormsToCrm;
 
 use Performant\FormsToCrm\Core\Clock;
+use Performant\FormsToCrm\Crm\Client;
 use Performant\FormsToCrm\Crm\Fields;
 
 /**
@@ -45,9 +46,9 @@ final class Sender {
 			return 'held';
 		}
 
-		$email      = (string) $entry['email'];
-		$properties = self::properties( $entry, $mapping );
-		$answer     = $client->send( $token, $email, $properties, (string) ( $mapping['existing'] ?? 'keep' ) );
+		$email   = (string) $entry['email'];
+		$request = self::request( $entry, $mapping, $client );
+		$answer  = $client->send( $token, $email, $request['properties'], (string) ( $mapping['existing'] ?? 'keep' ) );
 		self::note_state( $answer['code'], $answer['outcome'] );
 
 		switch ( $answer['outcome'] ) {
@@ -61,7 +62,7 @@ final class Sender {
 				return 'pause';
 			case 'sent':
 			case 'matched':
-				self::sent( $entry, $answer, $properties, (string) Connection::crm() );
+				self::sent( $entry, $answer, $request, (string) Connection::crm() );
 				return 'sent';
 			case 'rejected':
 				self::fail( $entry, 'rejected', $answer['code'], $answer['message'] );
@@ -96,38 +97,74 @@ final class Sender {
 	}
 
 	/**
-	 * The properties to send: the paired values the CRM still has a field for, the full-name split, the filter.
+	 * The request to send: the paired values the CRM still has a field for, each converted to its field's kind
+	 * (F9) and written in the CRM's form, the full-name split, then the filter. A value that does not fit is left
+	 * out: its CRM key goes to `left_out`, never the value.
 	 *
 	 * @param array<string, mixed> $entry   The row.
 	 * @param array<string, mixed> $mapping The current mapping.
-	 * @return array<string, string> CRM field key => text, `email` first.
+	 * @param Client               $client  The CRM, for its form of a converted value.
+	 * @return array{properties: array<string, mixed>, left_out: array<int, string>} `email` first.
 	 */
-	public static function properties( array $entry, array $mapping ): array {
+	public static function request( array $entry, array $mapping, Client $client ): array {
 		$values     = json_decode( (string) ( $entry['payload'] ?? '' ), true );
 		$values     = is_array( $values ) ? $values : array();
-		$known      = array_column( Fields::stored(), 'key' );
+		$known      = array_column( Fields::stored(), null, 'key' );
 		$properties = array( 'email' => (string) $entry['email'] );
+		$left_out   = array();
 		foreach ( (array) ( $mapping['pairs'] ?? array() ) as $pair ) {
 			$form_field = is_array( $pair ) ? (string) ( $pair['form_field'] ?? '' ) : '';
 			$crm_field  = is_array( $pair ) ? (string) ( $pair['crm_field'] ?? '' ) : '';
-			if ( ! isset( $values[ $form_field ] ) || ! is_scalar( $values[ $form_field ] ) ) {
+			if ( ! isset( $values[ $form_field ] ) || ! is_scalar( $values[ $form_field ] ) || 'email' === $crm_field ) {
 				continue;
 			}
 			$value = (string) $values[ $form_field ];
 			if ( Fields::FULLNAME === $crm_field ) {
 				$properties = array_merge( $properties, self::split_name( $value ) );
-			} elseif ( 'email' !== $crm_field && in_array( $crm_field, $known, true ) ) {
+				continue;
+			}
+			$kind = isset( $known[ $crm_field ] ) ? (string) ( $known[ $crm_field ]['kind'] ?? 'text' ) : null;
+			if ( 'text' === $kind ) {
 				$properties[ $crm_field ] = $value;
+				continue;
+			}
+			if ( '' === trim( $value ) ) {
+				continue;
+			}
+			$converted = null === $kind ? array( 'ok' => false ) : Convert::to_kind( $value, (array) $known[ $crm_field ] );
+			if ( $converted['ok'] ) {
+				$properties[ $crm_field ] = $client->wire( (string) $kind, $converted['value'] );
+			} elseif ( ! in_array( $crm_field, $left_out, true ) ) {
+				$left_out[] = $crm_field;
 			}
 		}
+		return array(
+			'properties' => self::filter( $properties, $entry ),
+			'left_out'   => $left_out,
+		);
+	}
 
+	/**
+	 * `perfcrm_request_properties`: it may change or remove a value, never add a key or remove the email. A text
+	 * value stays text; a converted value keeps its type.
+	 *
+	 * @param array<string, mixed> $properties The built properties.
+	 * @param array<string, mixed> $entry      The row.
+	 * @return array<string, mixed>
+	 */
+	private static function filter( array $properties, array $entry ): array {
 		$row = $entry;
 		unset( $row['payload'] );
 		$filtered = apply_filters( 'perfcrm_request_properties', $properties, $row );
 		$result   = array( 'email' => $properties['email'] );
 		foreach ( is_array( $filtered ) ? $filtered : $properties as $key => $value ) {
-			if ( 'email' !== $key && array_key_exists( $key, $properties ) && is_scalar( $value ) ) {
+			if ( 'email' === $key || ! array_key_exists( $key, $properties ) ) {
+				continue;
+			}
+			if ( is_string( $properties[ $key ] ) && is_scalar( $value ) ) {
 				$result[ $key ] = (string) $value;
+			} elseif ( gettype( $value ) === gettype( $properties[ $key ] ) ) {
+				$result[ $key ] = $value;
 			}
 		}
 		return $result;
@@ -152,15 +189,16 @@ final class Sender {
 	}
 
 	/**
-	 * The CRM confirmed: forget the values (Must never 4).
+	 * The CRM confirmed: forget the values (Must never 4), keep the keys of what was left out (F9).
 	 *
-	 * @param array<string, mixed>                                                          $entry      The row.
-	 * @param array{outcome:string, code:int, crm_id:?string, crm_new:?int, message:string} $answer     The sorted answer.
-	 * @param array<string, string>                                                         $properties What was sent.
-	 * @param string                                                                        $crm        The CRM's name.
+	 * @param array<string, mixed>                                                          $entry   The row.
+	 * @param array{outcome:string, code:int, crm_id:?string, crm_new:?int, message:string} $answer  The sorted answer.
+	 * @param array{properties: array<string, mixed>, left_out: array<int, string>}         $request What was sent.
+	 * @param string                                                                        $crm     The CRM's name.
 	 */
-	private static function sent( array $entry, array $answer, array $properties, string $crm ): void {
-		$matched = 'matched' === $answer['outcome'];
+	private static function sent( array $entry, array $answer, array $request, string $crm ): void {
+		$matched  = 'matched' === $answer['outcome'];
+		$left_out = $matched || array() === $request['left_out'] ? null : (string) wp_json_encode( $request['left_out'] );
 		Entries::update(
 			(int) $entry['id'],
 			array(
@@ -169,7 +207,8 @@ final class Sender {
 				'attempts'   => (int) $entry['attempts'] + 1,
 				'crm_id'     => $matched ? null : $answer['crm_id'],
 				'crm_new'    => $matched ? 0 : (int) $answer['crm_new'],
-				'fields'     => (string) wp_json_encode( $matched ? array() : array_keys( $properties ) ),
+				'fields'     => (string) wp_json_encode( $matched ? array() : array_keys( $request['properties'] ) ),
+				'left_out'   => $left_out,
 				'sent_at'    => Clock::mysql(),
 				'last_code'  => $answer['code'],
 				'last_error' => null,

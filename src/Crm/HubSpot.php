@@ -67,10 +67,10 @@ final class HubSpot implements Client {
 	/**
 	 * Create the contact (`keep`) or upsert it by email (`update`), and sort the answer by F4's HubSpot table.
 	 *
-	 * @param string                $token      The private app's access token.
-	 * @param string                $email      The entry's email address.
-	 * @param array<string, string> $properties Property name => text, `email` included.
-	 * @param string                $existing   `keep` or `update`.
+	 * @param string               $token      The private app's access token.
+	 * @param string               $email      The entry's email address.
+	 * @param array<string, mixed> $properties Property name => text, `email` included.
+	 * @param string               $existing   `keep` or `update`.
 	 * @return array{outcome:string, code:int, crm_id:?string, crm_new:?int, message:string}
 	 */
 	public function send( string $token, string $email, array $properties, string $existing ): array {
@@ -102,6 +102,23 @@ final class HubSpot implements Client {
 			return self::answer( 'temporary', 0, $response->get_error_message() );
 		}
 		return self::sort( $response['code'], json_decode( $response['body'], true ), $upsert );
+	}
+
+	/**
+	 * HubSpot takes every property value as text: a number with `.`, a date as YYYY-MM-DD, an option's internal
+	 * value, several options joined with `;`, and `true` or `false`.
+	 *
+	 * @param string $kind  The field's kind.
+	 * @param mixed  $value The converted value.
+	 */
+	public function wire( string $kind, mixed $value ): mixed { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- HubSpot's form depends on the value alone.
+		if ( is_array( $value ) ) {
+			return implode( ';', array_map( 'strval', $value ) );
+		}
+		if ( is_bool( $value ) ) {
+			return $value ? 'true' : 'false';
+		}
+		return is_scalar( $value ) ? (string) $value : '';
 	}
 
 	/**

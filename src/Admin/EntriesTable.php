@@ -8,6 +8,7 @@
 namespace Performant\FormsToCrm\Admin;
 
 use Performant\FormsToCrm\Connection;
+use Performant\FormsToCrm\Crm\Fields;
 use Performant\FormsToCrm\Entries;
 use Performant\FormsToCrm\Forms;
 use Performant\FormsToCrm\Status;
@@ -52,6 +53,13 @@ final class EntriesTable extends \WP_List_Table {
 	 * @var array<string, array<int, string>>
 	 */
 	private array $titles = array();
+
+	/**
+	 * The stored CRM field labels by key, read once for the "Left out" lines.
+	 *
+	 * @var array<string, string>|null
+	 */
+	private ?array $field_labels = null;
 
 	/**
 	 * The database error of the read, if any.
@@ -407,6 +415,11 @@ final class EntriesTable extends \WP_List_Table {
 				/* translators: %s: CRM field names. */
 				$lines[] = sprintf( __( 'Fields sent: %s', 'performant-forms-to-crm' ), implode( ', ', array_map( 'strval', $names ) ) );
 			}
+			$left_out = $this->left_out( $item['left_out'] ?? null );
+			if ( '' !== $left_out ) {
+				/* translators: %s: CRM field labels. */
+				$lines[] = sprintf( __( 'Left out: %s', 'performant-forms-to-crm' ), $left_out );
+			}
 		} elseif ( 'failed' === $item['status'] || 'retry' === $item['status'] ) {
 			if ( 'rejected' === $reason ) {
 				$lines[] = __( 'Correct the form\'s mapping, then press Resend.', 'performant-forms-to-crm' );
@@ -430,5 +443,25 @@ final class EntriesTable extends \WP_List_Table {
 			$lines[] = __( 'Change the form\'s rules if this entry should have been sent', 'performant-forms-to-crm' );
 		}
 		return implode( '', array_map( static fn( string $line ): string => '<p>' . esc_html( $line ) . '</p>', $lines ) );
+	}
+
+	/**
+	 * The labels of the CRM fields a row left out (F9), from the stored field list; the key when the label is gone.
+	 *
+	 * @param string|null $json The row's `left_out`: a JSON list of keys, or null.
+	 */
+	private function left_out( ?string $json ): string {
+		$keys = null === $json ? null : json_decode( $json, true );
+		if ( ! is_array( $keys ) || array() === $keys ) {
+			return '';
+		}
+		if ( null === $this->field_labels ) {
+			$this->field_labels = array_column( Fields::stored(), 'label', 'key' );
+		}
+		$labels = array();
+		foreach ( $keys as $key ) {
+			$labels[] = (string) ( $this->field_labels[ (string) $key ] ?? $key );
+		}
+		return implode( ', ', $labels );
 	}
 }
