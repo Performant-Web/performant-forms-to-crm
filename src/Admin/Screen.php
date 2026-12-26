@@ -78,8 +78,9 @@ final class Screen {
 		$empty      = null === $connection && array() === Mappings::all() && 0 === array_sum( $counts );
 		$tab        = self::tab( null !== $connection, array_sum( $counts ) > 0 );
 		$header     = Status::header( $counts );
-		if ( 'entries' === $tab ) {
+		if ( 'entries' === $tab && '/entries/resend' === ( $header['action']['route'] ?? '' ) ) {
 			// The list below has its own counted "Resend all failed (n)" (F5); the header's copy would be a second one.
+			// Only that action goes: Dismiss and Send now have no copy in the list and stay in the header.
 			unset( $header['action'] );
 		}
 
