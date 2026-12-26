@@ -86,7 +86,11 @@ final class Mappings {
 			'existing'      => (string) ( $input['existing'] ?? 'keep' ),
 			'pairs'         => self::clean_pairs( $input['pairs'] ?? array() ),
 		);
-		$error   = self::check( $mapping, $fields, $crm );
+		$rules   = self::clean_rules( $input['rules'] ?? array() );
+		if ( array() !== $rules ) {
+			$mapping['rules'] = $rules;
+		}
+		$error = self::check( $mapping, $fields, $crm );
 		if ( null !== $error ) {
 			return $error;
 		}
@@ -105,7 +109,7 @@ final class Mappings {
 	 * What needs the owner's attention on one mapping (F2's states table).
 	 *
 	 * @param array<string, mixed> $mapping A stored mapping.
-	 * @return string[] Any of plugin_inactive, form_missing, email_missing, consent_missing, crm_fields_missing.
+	 * @return string[] Any of plugin_inactive, form_missing, email_missing, consent_missing, rule_field_missing, crm_fields_missing.
 	 */
 	public static function attention( array $mapping ): array {
 		$source      = (string) ( $mapping['source'] ?? '' );
@@ -124,6 +128,12 @@ final class Mappings {
 		}
 		if ( ! empty( $mapping['consent_field'] ) && ! in_array( $mapping['consent_field'], $names, true ) ) {
 			$found[] = 'consent_missing';
+		}
+		foreach ( (array) ( $mapping['rules'] ?? array() ) as $rule ) {
+			if ( ! in_array( $rule['form_field'] ?? '', $names, true ) ) {
+				$found[] = 'rule_field_missing';
+				break;
+			}
 		}
 		if ( self::missing_crm_fields( $mapping ) ) {
 			$found[] = 'crm_fields_missing';
@@ -211,7 +221,55 @@ final class Mappings {
 		if ( count( $mapping['pairs'] ) > self::MAX_PAIRS ) {
 			return self::invalid( 'pairs', __( 'A form can map 30 fields at most.', 'performant-forms-to-crm' ) );
 		}
-		return self::check_pairs( $mapping, $names, $crm );
+		$error = self::check_rules( $mapping['rules'] ?? array(), $names );
+		return $error ?? self::check_pairs( $mapping, $names, $crm );
+	}
+
+	/**
+	 * Normalise the rules to the stored shape; `value` only where the operator takes one.
+	 *
+	 * @param mixed $rules The raw rules.
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function clean_rules( $rules ): array {
+		$clean = array();
+		foreach ( is_array( $rules ) ? array_values( $rules ) : array() as $rule ) {
+			$rule  = is_array( $rule ) ? $rule : array();
+			$entry = array(
+				'form_field' => (string) ( $rule['form_field'] ?? '' ),
+				'op'         => (string) ( $rule['op'] ?? '' ),
+			);
+			if ( isset( $rule['value'] ) && is_scalar( $rule['value'] ) ) {
+				$entry['value'] = (string) $rule['value'];
+			}
+			$clean[] = $entry;
+		}
+		return $clean;
+	}
+
+	/**
+	 * The refusals about the rules (F10).
+	 *
+	 * @param array<int, array<string, mixed>> $rules The rules.
+	 * @param string[]                         $names The form's field names.
+	 */
+	private static function check_rules( array $rules, array $names ): ?WP_Error {
+		if ( count( $rules ) > Rules::MAX_RULES ) {
+			return self::invalid( 'rules', __( 'A form can have 5 rules at most.', 'performant-forms-to-crm' ) );
+		}
+		foreach ( $rules as $i => $rule ) {
+			if ( ! in_array( $rule['form_field'], $names, true ) ) {
+				return self::invalid( "rules.$i.form_field", __( 'That field is not in this form.', 'performant-forms-to-crm' ) );
+			}
+			if ( ! in_array( $rule['op'], Rules::OPS, true ) ) {
+				return self::invalid( "rules.$i.op", __( 'Choose how to compare the field.', 'performant-forms-to-crm' ) );
+			}
+			$none = in_array( $rule['op'], array( 'empty', 'not_empty' ), true );
+			if ( isset( $rule['value'] ) && ( $none || mb_strlen( $rule['value'] ) > Rules::MAX_VALUE ) ) {
+				return self::invalid( "rules.$i.value", __( 'A rule\'s value is up to 200 characters, and not used by "is empty" or "is not empty".', 'performant-forms-to-crm' ) );
+			}
+		}
+		return null;
 	}
 
 	/**

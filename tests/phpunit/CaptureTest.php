@@ -478,6 +478,130 @@ class CaptureTest extends WP_UnitTestCase {
 		}
 	}
 
+	/**
+	 * Rules on the default form's fields.
+	 *
+	 * @param array<int, array<string, string>> $rules The rules.
+	 * @param array<string, mixed>              $extra Mapping overrides.
+	 */
+	private function map_rules( array $rules, array $extra = array() ): void {
+		$this->map( $this->form, $extra + array( 'rules' => $rules ) );
+	}
+
+	public function test_a_rule_that_holds_queues_the_entry_and_one_that_fails_skips_it(): void {
+		$rule = array(
+			'form_field' => 'your-subject',
+			'op'         => 'is',
+			'value'      => 'Canada',
+		);
+		$this->map_rules( array( $rule ) );
+		$this->submit_ada( array( 'your-subject' => 'canada' ) );
+		$this->assertSame( 'queued', $this->only_row()['status'] );
+		$this->assertArrayNotHasKey( 'your-subject', $this->payload() );
+
+		Entries::delete_all();
+		$this->submit_ada( array( 'your-subject' => 'France' ) );
+		$this->assert_skipped( 'rule' );
+	}
+
+	public function test_five_rules_with_one_failing_make_one_skipped_row(): void {
+		$rules   = array_fill(
+			0,
+			4,
+			array(
+				'form_field' => 'your-name',
+				'op'         => 'not_empty',
+			)
+		);
+		$rules[] = array(
+			'form_field' => 'your-subject',
+			'op'         => 'not_empty',
+		);
+		$this->map_rules( $rules );
+		$this->submit_ada();
+		$this->assert_skipped( 'rule' );
+	}
+
+	public function test_a_paired_rule_field_is_stored_as_paired(): void {
+		$this->map_rules(
+			array(
+				array(
+					'form_field' => 'your-name',
+					'op'         => 'contains',
+					'value'      => 'ada',
+				),
+			)
+		);
+		$this->submit_ada();
+		$this->assertSame( array( 'your-name' => 'Ada Lovelace' ), $this->payload() );
+	}
+
+	public function test_consent_unticked_wins_over_a_rule(): void {
+		$form = $this->make_form( '[text* your-name] [email* your-email] [acceptance your-consent optional] Yes [/acceptance] [submit]' );
+		$this->map(
+			$form,
+			array(
+				'consent_field' => 'your-consent',
+				'rules'         => array(
+					array(
+						'form_field' => 'your-name',
+						'op'         => 'is',
+						'value'      => 'nobody',
+					),
+				),
+			)
+		);
+		$this->submit(
+			array(
+				'your-name'  => 'Ada Lovelace',
+				'your-email' => 'ada@example.com',
+			),
+			$form
+		);
+		$this->assert_skipped( 'consent' );
+	}
+
+	public function test_a_rule_on_the_email_field_works(): void {
+		$this->map_rules(
+			array(
+				array(
+					'form_field' => 'your-email',
+					'op'         => 'not_contains',
+					'value'      => '@example.com',
+				),
+			)
+		);
+		$this->submit_ada();
+		$this->assert_skipped( 'rule' );
+	}
+
+	public function test_a_removed_rule_field_skips_for_rule(): void {
+		$this->map_rules(
+			array(
+				array(
+					'form_field' => 'gone',
+					'op'         => 'empty',
+				),
+			)
+		);
+		$this->submit_ada();
+		$this->assert_skipped( 'rule' );
+	}
+
+	public function test_budget_five_rules_stay_within_the_mapped_form_line(): void {
+		$rules = array_fill(
+			0,
+			5,
+			array(
+				'form_field' => 'your-name',
+				'op'         => 'not_empty',
+			)
+		);
+		$this->map_rules( $rules );
+		$this->assertLessThanOrEqual( 4, $this->our_queries( fn() => $this->submit_ada() ) );
+		$this->assertCount( 1, $this->rows() );
+	}
+
 	public function test_budget_an_unmapped_form_makes_at_most_one_query(): void {
 		$this->assertLessThanOrEqual( 1, $this->our_queries( fn() => $this->submit_ada() ) );
 		$this->assertSame( array(), $this->rows() );
