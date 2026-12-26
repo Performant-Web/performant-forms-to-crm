@@ -118,7 +118,39 @@ final class HubSpot implements Client {
 		if ( is_bool( $value ) ) {
 			return $value ? 'true' : 'false';
 		}
+		if ( is_int( $value ) || is_float( $value ) ) {
+			return self::plain_number( $value );
+		}
 		return is_scalar( $value ) ? (string) $value : '';
+	}
+
+	/**
+	 * The number as plain digits with `.`, never an exponent and never rounded by PHP's `precision` setting. The
+	 * shortest form that reads back as the same float (json_encode) is expanded from its exponent by hand.
+	 *
+	 * @param int|float $value The converted number.
+	 */
+	private static function plain_number( int|float $value ): string {
+		if ( is_int( $value ) ) {
+			return (string) $value;
+		}
+		$text = strtolower( (string) wp_json_encode( $value ) );
+		if ( ! str_contains( $text, 'e' ) ) {
+			return $text;
+		}
+		list( $mantissa, $exponent ) = explode( 'e', $text );
+		$sign                        = str_starts_with( $mantissa, '-' ) ? '-' : '';
+		list( $whole, $fraction )    = array_pad( explode( '.', ltrim( $mantissa, '-' ) ), 2, '' );
+		$digits                      = $whole . $fraction;
+		$point                       = strlen( $whole ) + (int) $exponent;
+		if ( $point <= 0 ) {
+			$plain = '0.' . str_repeat( '0', -$point ) . $digits;
+		} elseif ( $point >= strlen( $digits ) ) {
+			$plain = $digits . str_repeat( '0', $point - strlen( $digits ) );
+		} else {
+			$plain = substr( $digits, 0, $point ) . '.' . substr( $digits, $point );
+		}
+		return $sign . ( str_contains( $plain, '.' ) ? rtrim( rtrim( $plain, '0' ), '.' ) : $plain );
 	}
 
 	/**

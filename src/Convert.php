@@ -48,14 +48,16 @@ final class Convert {
 	}
 
 	/**
-	 * Spaces removed, an optional minus, digits and at most one `.` or `,` separator; sent with `.`.
+	 * Spaces removed, an optional minus, digits and at most one `.` or `,` separator; sent with `.`. More than 15
+	 * digits in all are left out: a float keeps 15 exactly, so a longer number would be changed or rounded.
 	 *
 	 * @param string $value The text.
 	 * @return array{ok: bool, value: mixed}
 	 */
 	private static function number( string $value ): array {
-		$text = (string) preg_replace( '/\s+/u', '', $value );
-		if ( 1 !== preg_match( '/^-?\d+([.,]\d+)?$/', $text ) ) {
+		$text   = (string) preg_replace( '/\s+/u', '', $value );
+		$digits = (string) preg_replace( '/\D/', '', $text );
+		if ( 1 !== preg_match( '/^-?\d+([.,]\d+)?$/', $text ) || strlen( $digits ) > 15 ) {
 			return self::out();
 		}
 		$text = str_replace( ',', '.', $text );
