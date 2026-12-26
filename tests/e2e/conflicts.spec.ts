@@ -24,14 +24,15 @@ const installed: string[] = [];
  * pass for the wrong reason. Only what this spec installs is removed again: Akismet, say, may be there already.
  */
 function activate( slug: string ): void {
+	let said = '';
 	if ( ! wpCli( `plugin is-installed ${ slug } && echo yes` ).includes( 'yes' ) ) {
-		wpCli( `plugin install ${ slug }` );
+		said = wpCli( `plugin install ${ slug } 2>&1` ).trim();
 		if ( wpCli( `plugin is-installed ${ slug } && echo yes` ).includes( 'yes' ) ) {
 			installed.push( slug );
 		}
 	}
-	wpCli( `plugin activate ${ slug }` );
-	expect( wpCli( `plugin is-active ${ slug } && echo active` ), `${ slug } must be installed (the stack needs downloads.wordpress.org)` ).toContain( 'active' );
+	said += wpCli( `plugin activate ${ slug } 2>&1` ).trim();
+	expect( wpCli( `plugin is-active ${ slug } && echo active` ), `${ slug } must be installed (the stack needs downloads.wordpress.org); WP-CLI said: ${ said }` ).toContain( 'active' );
 }
 
 type Row = { source: string; status: string };
