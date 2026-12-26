@@ -43,7 +43,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		$table   = Entries::table();
 		$columns = $wpdb->get_col( "SHOW COLUMNS FROM {$table}" );
 		$this->assertSame(
-			array( 'id', 'source', 'form_id', 'created', 'status', 'reason', 'attempts', 'next_try', 'sent_at', 'crm', 'crm_id', 'crm_new', 'fields', 'last_code', 'last_error', 'email', 'payload' ),
+			array( 'id', 'source', 'form_id', 'created', 'status', 'reason', 'attempts', 'next_try', 'sent_at', 'crm', 'crm_id', 'crm_new', 'fields', 'last_code', 'last_error', 'email', 'payload', 'left_out' ),
 			$columns
 		);
 
@@ -62,7 +62,7 @@ class LifecycleTest extends WP_UnitTestCase {
 			$indexes
 		);
 
-		$this->assertSame( '1', get_option( 'perfcrm_db_version' ) );
+		$this->assertSame( '2', get_option( 'perfcrm_db_version' ) );
 		$autoload = $wpdb->get_var( $wpdb->prepare( "SELECT autoload FROM {$wpdb->options} WHERE option_name = %s", 'perfcrm_db_version' ) );
 		$this->assertContains( $autoload, array( 'yes', 'on', 'auto-on' ) );
 	}
@@ -89,7 +89,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		remove_filter( 'query', $count );
 		$this->assertSame( 0, $queries, 'An installed site makes no query.' );
 		$this->assertSame( $before, $wpdb->get_row( "SHOW CREATE TABLE {$table}", ARRAY_N ) );
-		$this->assertSame( '1', get_option( 'perfcrm_db_version' ) );
+		$this->assertSame( '2', get_option( 'perfcrm_db_version' ) );
 	}
 
 	public function test_a_failed_create_returns_an_error_and_leaves_the_version_unset() {
@@ -176,7 +176,7 @@ class LifecycleTest extends WP_UnitTestCase {
 		$table   = $wpdb->get_blog_prefix( $site_id ) . 'perfcrm_entries';
 		$this->assertTrue( $this->table_exists( $table ) );
 		switch_to_blog( $site_id );
-		$this->assertSame( '1', get_option( 'perfcrm_db_version' ) );
+		$this->assertSame( '2', get_option( 'perfcrm_db_version' ) );
 		restore_current_blog();
 
 		wp_delete_site( $site_id );
@@ -209,5 +209,29 @@ class LifecycleTest extends WP_UnitTestCase {
 			}
 		}
 		return $hooks;
+	}
+
+	public function test_a_version_1_site_is_upgraded_to_2_keeping_its_rows_and_settings() {
+		global $wpdb;
+		Lifecycle::create_table();
+		update_option( 'perfcrm_db_version', '1', true );
+		update_option( 'perfcrm_settings', array( 'a' => 'b' ), false );
+		$table = Entries::table();
+		$wpdb->query( "ALTER TABLE {$table} DROP COLUMN left_out" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery
+		$wpdb->insert( $table, array( 'source' => 'wpforms', 'created' => '2026-01-01 00:00:00', 'email' => 'a@example.com' ) ); // phpcs:ignore WordPress.Arrays.ArrayDeclarationSpacing.AssociativeArrayFound
+		$before = $wpdb->get_row( "SELECT * FROM {$table}", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+
+		$this->assertTrue( Lifecycle::ensure_installed() );
+
+		$this->assertSame( '2', get_option( 'perfcrm_db_version' ) );
+		$after = $wpdb->get_row( "SELECT * FROM {$table}", ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+		$this->assertArrayHasKey( 'left_out', $after );
+		$this->assertNull( $after['left_out'] );
+		unset( $after['left_out'] );
+		$this->assertSame( $before, $after );
+		$this->assertSame( array( 'a' => 'b' ), get_option( 'perfcrm_settings' ) );
+
+		$this->assertTrue( Lifecycle::add_left_out_column(), 'Running it again is a no-op.' );
+		$this->assertCount( 1, $wpdb->get_results( "SHOW COLUMNS FROM {$table} LIKE 'left_out'" ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	}
 }

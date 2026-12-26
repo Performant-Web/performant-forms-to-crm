@@ -82,6 +82,7 @@ final class Lifecycle {
 	private static function migrations(): array {
 		return array(
 			1 => array( self::class, 'create_table' ),
+			2 => array( self::class, 'add_left_out_column' ),
 		);
 	}
 
@@ -131,6 +132,37 @@ final class Lifecycle {
 			return new WP_Error( 'perfcrm_table_missing', '' !== $error ? $error : 'The table was not created.' );
 		}
 		return true;
+	}
+
+	/**
+	 * Version 2: add the `left_out` column (SPEC F9) unless it is there, then check it is.
+	 *
+	 * @return true|WP_Error
+	 */
+	public static function add_left_out_column() {
+		global $wpdb;
+		$table = Entries::table();
+		if ( ! self::has_left_out() ) {
+			$suppressed = $wpdb->suppress_errors( true );
+			$wpdb->query( "ALTER TABLE {$table} ADD COLUMN left_out TEXT NULL" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- our table, a migration.
+			$error = (string) $wpdb->last_error;
+			$wpdb->suppress_errors( $suppressed );
+			if ( ! self::has_left_out() ) {
+				return new WP_Error( 'perfcrm_column_missing', '' !== $error ? $error : 'The left_out column was not added.' );
+			}
+		}
+		return true;
+	}
+
+	/**
+	 * Whether the entries table has the `left_out` column.
+	 *
+	 * @phpstan-impure
+	 */
+	private static function has_left_out(): bool {
+		global $wpdb;
+		$table = Entries::table();
+		return (bool) $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table} LIKE %s", 'left_out' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- our table, a migration.
 	}
 
 	/**

@@ -60,6 +60,7 @@ The exit code is 0 when it worked, 1 when the site cannot do it (no CRM connecte
 
 = 0.1.0 =
 * In development.
+* Upgrade: the entries table gains a `left_out` column, and Refresh fields now keeps each CRM field's kind (text, number, date, choice, multi, yes/no) and options. Nothing is sent differently yet.
 * The Entries table on a phone (390 px) shows each entry's email as its primary column, with its state under it and the Resend and Delete links, so a failed entry is recognisable without opening its row.
 * The status header reads "1 entry" and "1 form" in the singular, and the retry line reads "1 entry will be tried again".
 * Copy diagnostics: the theme's name and version (not only its slug); a missing entries table is said on the screen, not shown as zero entries; network-active plugins are listed on multisite, marked (network).

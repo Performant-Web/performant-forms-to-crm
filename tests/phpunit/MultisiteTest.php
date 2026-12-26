@@ -234,7 +234,7 @@ class MultisiteTest extends WP_UnitTestCase {
 		}
 		Status::header();
 		$this->assertTrue( $this->table_exists( $table ) );
-		$this->assertSame( '1', get_option( 'perfcrm_db_version' ) );
+		$this->assertSame( '2', get_option( 'perfcrm_db_version' ) );
 		$this->assertNotNull( Jobs::next_run( CleanupJob::NAME ), 'CleanupJob is scheduled on this site.' );
 		restore_current_blog();
 	}

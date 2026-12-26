@@ -450,7 +450,18 @@ Out of scope: any plugin not named here; creating or editing forms; reading entr
 - [ ] Given none of the five plugins is active, then the Forms tab shows the v0.2 sentence above.
 - [ ] Given a plugin's own email, stored entry and success message, then each is the same with our plugin active and inactive (Must never 6).
 
-**F9 More field types.** Code: `Convert` (value to the CRM's kind), `Crm\Fields` (keeps each field's kind and options), `Sender` (applies `Convert` when it builds the request), `Admin\MappingEditor` (offers the fields and shows each field's kind). `Crm\Fields` classifies each CRM contact field as one of six *kinds*: `text` (v0.1's), `number`, `date`, `choice` (one option), `multi` (several options) and `yesno`; a field of any other type is not offered. How each CRM's own type names fall into the kinds, and what each kind is sent as, is open (§15.10); the rules below are ours and apply to the plain text that F3 step 5 stores.
+**F9 More field types.** Code: `Convert` (value to the CRM's kind), `Crm\Fields` (keeps each field's kind and options), `Sender` (applies `Convert` when it builds the request), `Admin\MappingEditor` (offers the fields and shows each field's kind). `Crm\Fields` classifies each CRM contact field as one of six *kinds*: `text` (v0.1's), `number`, `date`, `choice` (one option), `multi` (several options) and `yesno`; a field of any other type is not offered. How each CRM's own type names fall into the kinds is in the table below, read from each CRM's published reference and not yet confirmed on a real account (§15.10); what each kind is sent as is still open (§15.10). A field with more than 200 options, or whose options can't be read, is not offered. The rules below are ours and apply to the plain text that F3 step 5 stores.
+
+| Kind | HubSpot property (`type` / `fieldType`) | Pipedrive person field (`field_type`) |
+| --- | --- | --- |
+| `text` | `string` | `varchar`, `varchar_auto`, `text`, `phone`; the built-in name, first name, last name, phone |
+| `number` | `number` | `double`, `int` |
+| `date` | `date` | `date` |
+| `choice` | `enumeration` / `select` or `radio`; options from `options` (hidden ones dropped), value is `value` | `enum`; options from `options`, value is the option `id` |
+| `multi` | `enumeration` / `checkbox` | `set` |
+| `yesno` | `bool`, or `enumeration` / `booleancheckbox` | none |
+
+Not offered: money, person, user, address, file, time of day, date-time and any other type, and `email` always.
 
 | Kind | A value is accepted when | Sent |
 | --- | --- | --- |

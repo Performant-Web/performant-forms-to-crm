@@ -1,0 +1,94 @@
+{
+	"code": 200,
+	"headers": {
+		"content-type": "application/json;charset=utf-8"
+	},
+	"body": {
+		"success": true,
+		"data": [
+			{
+				"id": 1,
+				"key": "name",
+				"name": "Name",
+				"field_type": "varchar"
+			},
+			{
+				"id": 4,
+				"key": "email",
+				"name": "Email",
+				"field_type": "array"
+			},
+			{
+				"id": 5,
+				"key": "phone",
+				"name": "Phone",
+				"field_type": "array"
+			},
+			{
+				"id": 101,
+				"key": "lab_varchar",
+				"name": "Lab varchar",
+				"field_type": "varchar"
+			},
+			{
+				"id": 102,
+				"key": "lab_double",
+				"name": "Lab double",
+				"field_type": "double"
+			},
+			{
+				"id": 103,
+				"key": "lab_int",
+				"name": "Lab int",
+				"field_type": "int"
+			},
+			{
+				"id": 104,
+				"key": "lab_date",
+				"name": "Lab date",
+				"field_type": "date"
+			},
+			{
+				"id": 105,
+				"key": "lab_enum",
+				"name": "Lab enum",
+				"field_type": "enum",
+				"options": [
+					{
+						"id": 11,
+						"label": "Small"
+					},
+					{
+						"id": 12,
+						"label": "Large"
+					}
+				]
+			},
+			{
+				"id": 106,
+				"key": "lab_set",
+				"name": "Lab set",
+				"field_type": "set",
+				"options": [
+					{
+						"id": 21,
+						"label": "Red"
+					},
+					{
+						"id": 22,
+						"label": "Green"
+					}
+				]
+			},
+			{
+				"id": 107,
+				"key": "lab_monetary",
+				"name": "Lab monetary",
+				"field_type": "monetary"
+			}
+		],
+		"additional_data": {
+			"next_cursor": null
+		}
+	}
+}

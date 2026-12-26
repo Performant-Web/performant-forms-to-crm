@@ -219,7 +219,7 @@ final class FormsTab {
 	/**
 	 * Fields::mappable(), with HubSpot's full-name split first.
 	 *
-	 * @return array<int, array{key:string, label:string, builtin:bool}>
+	 * @return array<int, array<string, mixed>>
 	 */
 	public static function crm_fields(): array {
 		$fields = Fields::mappable();

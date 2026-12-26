@@ -1,0 +1,199 @@
+{
+	"code": 200,
+	"headers": {
+		"content-type": "application/json;charset=utf-8"
+	},
+	"body": {
+		"results": [
+			{
+				"name": "email",
+				"label": "Email",
+				"type": "string",
+				"fieldType": "text",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "firstname",
+				"label": "First name",
+				"type": "string",
+				"fieldType": "text",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "lab_number",
+				"label": "Lab number",
+				"type": "number",
+				"fieldType": "number",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "lab_date",
+				"label": "Lab date",
+				"type": "date",
+				"fieldType": "date",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "lab_choice",
+				"label": "Lab choice",
+				"type": "enumeration",
+				"fieldType": "select",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"readOnlyValue": false
+				},
+				"options": [
+					{
+						"label": "Small",
+						"value": "small",
+						"displayOrder": 0,
+						"hidden": false
+					},
+					{
+						"label": "Large",
+						"value": "large",
+						"displayOrder": 1,
+						"hidden": false
+					},
+					{
+						"label": "Huge",
+						"value": "huge",
+						"displayOrder": 2,
+						"hidden": false
+					}
+				]
+			},
+			{
+				"name": "lab_radio",
+				"label": "Lab radio",
+				"type": "enumeration",
+				"fieldType": "radio",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"readOnlyValue": false
+				},
+				"options": [
+					{
+						"label": "A",
+						"value": "a",
+						"displayOrder": 0,
+						"hidden": false
+					},
+					{
+						"label": "B",
+						"value": "b",
+						"displayOrder": 1,
+						"hidden": false
+					}
+				]
+			},
+			{
+				"name": "lab_multi",
+				"label": "Lab multi",
+				"type": "enumeration",
+				"fieldType": "checkbox",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"readOnlyValue": false
+				},
+				"options": [
+					{
+						"label": "Red",
+						"value": "red",
+						"displayOrder": 0,
+						"hidden": false
+					},
+					{
+						"label": "Green",
+						"value": "green",
+						"displayOrder": 1,
+						"hidden": false
+					},
+					{
+						"label": "Blue",
+						"value": "blue",
+						"displayOrder": 2,
+						"hidden": false
+					}
+				]
+			},
+			{
+				"name": "lab_yesno",
+				"label": "Lab yes or no",
+				"type": "enumeration",
+				"fieldType": "booleancheckbox",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"readOnlyValue": false
+				},
+				"options": [
+					{
+						"label": "True",
+						"value": "true",
+						"displayOrder": 0,
+						"hidden": false
+					},
+					{
+						"label": "False",
+						"value": "false",
+						"displayOrder": 1,
+						"hidden": false
+					}
+				]
+			},
+			{
+				"name": "lab_bool",
+				"label": "Lab bool",
+				"type": "bool",
+				"fieldType": "booleancheckbox",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "lab_datetime",
+				"label": "Lab date-time",
+				"type": "datetime",
+				"fieldType": "date",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"readOnlyValue": false
+				}
+			},
+			{
+				"name": "lab_file",
+				"label": "Lab file",
+				"type": "file",
+				"fieldType": "file",
+				"hidden": false,
+				"calculated": false,
+				"modificationMetadata": {
+					"readOnlyValue": false
+				}
+			}
+		]
+	}
+}
