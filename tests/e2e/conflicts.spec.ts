@@ -1,36 +1,49 @@
 import { test, expect } from '@wordpress/e2e-test-utils-playwright';
 import type { Browser, Page } from '@playwright/test';
+import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 import { testsCli, wpCli } from './utils/debug-log';
 
 // SPEC §11 compatibility, run as plugin-conflict cases (hardening pass): LiteSpeed Cache with page caching on,
 // Akismet with Contact Form 7, the three form plugins together, and Contact Form 7 inside Elementor's shortcode
 // widget. HubSpot is connected through the CRM lab (tests/e2e/fixtures/crm-lab.php); outbound requests are read
-// from its log. The conflict plugins are installed by the spec and removed again.
+// from its log. The conflict plugins are installed by the spec and removed again. A conflict plugin that can't be
+// installed or activated fails its case: no skips, so "passed" always means the case ran (QUALITY §8.1).
+// Case 1 runs under Apache, where LiteSpeed Cache can't serve a cached page; a cached second load is checked by a
+// person on a LiteSpeed host at the release gate (P3: what we can't mirror, a person checks on a real host).
 const CONNECTION = '/wp-admin/tools.php?page=performant-forms-to-crm&tab=connection';
 const TOKEN = 'pat-e2e-conflicts-token-xxxxxxxxxxxxxxxx';
 const LAB = 'wp-content/mu-plugins/perfcrm-crm-lab.php';
 const REQUEST_LOG = 'wp-content/perfcrm-lab-requests.jsonl';
 const SETUP = 'wp-content/perfcrm-conflicts-setup.php';
-const CONFLICT_PLUGINS = [ 'litespeed-cache', 'akismet', 'elementor' ];
 const CF7_FORM = '<label>Name [text* your-name akismet:author]</label>\n<label>Email [email* your-email akismet:author_email]</label>\n[submit "Send"]';
 
-/** Activate a conflict plugin and prove it is active: a spec that ran without it would pass for the wrong reason. */
+const installed: string[] = [];
+
+/**
+ * Install (if missing) and activate a conflict plugin, and prove it is active: a case that ran without it would
+ * pass for the wrong reason. Only what this spec installs is removed again: Akismet, say, may be there already.
+ */
 function activate( slug: string ): void {
-	// Without downloads.wordpress.org the plugin can't be installed. Say so (a skip, in the report) unless
-	// PERFCRM_REQUIRE_CONFLICT_PLUGINS is set, as the nightly run does where the network is there.
-	const installedHere = wpCli( `plugin is-installed ${ slug } && echo yes` ).includes( 'yes' );
-	test.skip( ! installedHere && ! process.env.PERFCRM_REQUIRE_CONFLICT_PLUGINS, `${ slug } could not be installed (no downloads.wordpress.org)` );
+	if ( ! wpCli( `plugin is-installed ${ slug } && echo yes` ).includes( 'yes' ) ) {
+		wpCli( `plugin install ${ slug }` );
+		if ( wpCli( `plugin is-installed ${ slug } && echo yes` ).includes( 'yes' ) ) {
+			installed.push( slug );
+		}
+	}
 	wpCli( `plugin activate ${ slug }` );
 	expect( wpCli( `plugin is-active ${ slug } && echo active` ), `${ slug } must be installed (the stack needs downloads.wordpress.org)` ).toContain( 'active' );
 }
 
 type Row = { source: string; status: string };
 
-
-function hubspotRequests(): number {
+function loggedRequests( host: string ): number {
 	return testsCli( `cat ${ REQUEST_LOG } 2>/dev/null || true` )
 		.split( '\n' )
-		.filter( ( line ) => line.includes( '"api.hubapi.com"' ) ).length;
+		.filter( ( line ) => line.includes( `"${ host }` ) ).length;
+}
+
+function hubspotRequests(): number {
+	return loggedRequests( 'api.hubapi.com' );
 }
 
 function rows(): Row[] {
@@ -58,7 +71,7 @@ function page( title: string, content: string ): { id: string; url: string } {
 	return { id, url: wpCli( `post list --post_type=page --post__in=${ id } --field=url` ).trim() };
 }
 
-async function map( requestUtils: any, source: string, formId: string, email: string ): Promise< void > {
+async function map( requestUtils: RequestUtils, source: string, formId: string, email: string ): Promise< void > {
 	await requestUtils.rest( {
 		path: '/performant-crm/v1/mappings',
 		method: 'POST',
@@ -81,8 +94,8 @@ async function submitCf7( guest: Page, url: string, name: string, email: string 
 
 test.describe( 'Plugin conflicts (SPEC §11)', () => {
 	const cleanup: string[] = [];
-	const installed: string[] = [];
 	let cf7Id = '';
+	let fluentId = '';
 	let cf7Page = { id: '', url: '' };
 
 	test.beforeAll( async ( { browser, requestUtils } ) => {
@@ -91,18 +104,11 @@ test.describe( 'Plugin conflicts (SPEC §11)', () => {
 			`mkdir -p wp-content/mu-plugins && printf '%s\\n' '<?php' "require WP_PLUGIN_DIR . '/performant-forms-to-crm/tests/e2e/fixtures/crm-lab.php';" "add_filter( 'pre_wp_mail', '__return_true', 20 );" > ${ LAB } && rm -f wp-content/perfcrm-lab.json ${ REQUEST_LOG }`
 		);
 		wpCli( 'option delete perfcrm_connection perfcrm_token perfcrm_fields perfcrm_mappings perfcrm_state' );
-		// Only what this spec installs is removed again: Akismet, say, may be there already.
-		for ( const slug of CONFLICT_PLUGINS ) {
-			if ( ! wpCli( `plugin is-installed ${ slug } && echo yes` ).includes( 'yes' ) ) {
-				wpCli( `plugin install ${ slug }` );
-				installed.push( slug );
-			}
-		}
 		const admin = await browser.newPage();
 		await admin.goto( CONNECTION );
 		await admin.getByLabel( 'HubSpot access token' ).fill( TOKEN );
 		await admin.getByRole( 'button', { name: 'Connect', exact: true } ).first().click();
-		await expect( admin.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.' );
+		await expect( admin.locator( '[data-perfcrm-notice]' ) ).toContainText( 'Connected to HubSpot.', { timeout: 30_000 } );
 		await admin.close();
 
 		cf7Id = php( `$f = WPCF7_ContactForm::get_template(); $f->set_title( 'perfcrm conflicts' ); $f->set_properties( array( 'form' => ${ JSON.stringify( CF7_FORM ).replace( /\$/g, '\\$' ) } ) ); echo $f->save();` );
@@ -119,7 +125,9 @@ test.describe( 'Plugin conflicts (SPEC §11)', () => {
 			wpCli( `post delete ${ id } --force` );
 		}
 		wpCli( `post delete ${ cf7Page.id } ${ cf7Id } --force` );
-		php( `global $wpdb; $wpdb->delete( $wpdb->prefix . 'fluentform_forms', array( 'title' => 'perfcrm conflicts' ) );` );
+		if ( fluentId ) {
+			php( `( new FluentForm\\App\\Services\\Form\\FormService() )->delete( ${ Number( fluentId ) } );` );
+		}
 		testsCli( `rm -f ${ LAB } wp-content/perfcrm-lab.json ${ REQUEST_LOG } ${ SETUP }` );
 		wpCli( 'option delete perfcrm_connection perfcrm_token perfcrm_fields perfcrm_mappings perfcrm_state' );
 		wpCli( `eval 'Performant\\FormsToCrm\\Entries::delete_all();'` );
@@ -127,7 +135,7 @@ test.describe( 'Plugin conflicts (SPEC §11)', () => {
 
 	test.beforeEach( () => clearRows() );
 
-	test( '1: LiteSpeed Cache with page caching on: a cached page still submits, one queued row, no outbound request', async ( { browser } ) => {
+	test( '1: LiteSpeed Cache with page caching on: the page still submits, one queued row, no outbound request', async ( { browser } ) => {
 		activate( 'litespeed-cache' );
 		wpCli( 'litespeed-option set cache true' );
 		try {
@@ -155,7 +163,7 @@ test.describe( 'Plugin conflicts (SPEC §11)', () => {
 			const status = await submitCf7( guest, cf7Page.url, 'akismet-guaranteed-spam', 'spam.visitor@example.com' );
 			await guest.context().close();
 			const seen = wpCli( `eval 'echo get_option( "wordpress_api_key" ), " ", has_filter( "pre_http_request" ) ? "filtered" : "unfiltered", " ", class_exists( "Akismet" ) ? "akismet" : "no-akismet";'` );
-			expect( status, `Akismet offline fixture state: ${ seen }` ).toBe( 'spam' );
+			expect( status, `Akismet offline fixture state: ${ seen }; Akismet requests: ${ loggedRequests( 'rest.akismet.com' ) }` ).toBe( 'spam' );
 			expect( rows() ).toHaveLength( 0 );
 			expect( hubspotRequests() ).toBe( 0 );
 		} finally {
@@ -165,11 +173,8 @@ test.describe( 'Plugin conflicts (SPEC §11)', () => {
 	} );
 
 	test( '3: Contact Form 7, WPForms Lite and Fluent Forms together: one row each, with the right source', async ( { browser, requestUtils } ) => {
-		const fluentId = php( `global $wpdb;
-$field = array( 'index' => 0, 'element' => 'input_email', 'attributes' => array( 'type' => 'email', 'name' => 'email', 'value' => '', 'id' => '', 'class' => '', 'placeholder' => '' ), 'settings' => array( 'container_class' => '', 'label' => 'Email', 'label_placement' => '', 'help_message' => '', 'admin_field_label' => '', 'validation_rules' => array( 'required' => array( 'value' => true, 'message' => 'Required' ), 'email' => array( 'value' => true, 'message' => 'Invalid' ) ), 'conditional_logics' => array() ), 'editor_options' => array( 'title' => 'Email', 'icon_class' => 'ff-edit-email', 'template' => 'inputText' ), 'uniqElKey' => 'el_1' );
-$submit = array( 'uniqElKey' => 'el_2', 'element' => 'button', 'attributes' => array( 'type' => 'submit', 'class' => '' ), 'settings' => array( 'align' => 'left', 'button_style' => 'default', 'container_class' => '', 'help_message' => '', 'background_color' => '#409EFF', 'button_size' => 'md', 'color' => '#ffffff', 'button_ui' => array( 'type' => 'default', 'text' => 'Send', 'img_url' => '' ), 'normal_styles' => array(), 'hover_styles' => array(), 'current_state' => 'normal_styles' ), 'editor_options' => array( 'title' => 'Submit Button' ) );
-$wpdb->insert( $wpdb->prefix . 'fluentform_forms', array( 'title' => 'perfcrm conflicts', 'status' => 'published', 'appearance_settings' => '', 'form_fields' => wp_json_encode( array( 'fields' => array( $field ), 'submitButton' => $submit ) ), 'has_payment' => 0, 'type' => 'form', 'conditions' => '', 'created_by' => 1, 'created_at' => current_time( 'mysql' ), 'updated_at' => current_time( 'mysql' ) ) );
-echo $wpdb->insert_id;` );
+		// Fluent Forms' own template: one email field named "email" and a Subscribe button.
+		fluentId = php( `echo ( new FluentForm\\App\\Services\\Form\\FormService() )->store( array( 'predefined' => 'inline_subscription', 'type' => 'form' ) )->id;` );
 		const wpformsId = php( `$id = wp_insert_post( array( 'post_type' => 'wpforms', 'post_status' => 'publish', 'post_title' => 'perfcrm conflicts' ) );
 $data = array( 'id' => (string) $id, 'field_id' => 2, 'fields' => array( 1 => array( 'id' => '1', 'type' => 'email', 'label' => 'Email', 'required' => '1', 'size' => 'medium' ) ), 'settings' => array( 'form_title' => 'perfcrm conflicts', 'submit_text' => 'Send', 'antispam' => '0', 'notification_enable' => '0', 'ajax_submit' => '0' ) );
 wp_update_post( array( 'ID' => $id, 'post_content' => wpforms_encode( $data ) ) );
@@ -193,11 +198,9 @@ echo $id;` );
 		await guest.locator( '.wpforms-container button[type="submit"]' ).click();
 		await expect.poll( () => rows().length ).toBe( 2 );
 
-		// Fluent Forms' own public submit call, as its front-end script makes it.
-		const answer = await guest.request.post( '/wp-admin/admin-ajax.php', {
-			form: { action: 'fluentform_submit', form_id: fluentId, data: 'email=three.fluent%40example.com' },
-		} );
-		expect( answer.ok() ).toBe( true );
+		const fluent = guest.locator( `form[data-form_id="${ fluentId }"]` );
+		await fluent.locator( 'input[name="email"]' ).fill( 'three.fluent@example.com' );
+		await fluent.locator( 'button[type="submit"]' ).click();
 		await expect.poll( () => rows().length ).toBe( 3 );
 		await guest.context().close();
 
