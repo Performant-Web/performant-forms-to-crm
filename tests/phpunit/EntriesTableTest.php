@@ -236,7 +236,12 @@ class EntriesTableTest extends WP_UnitTestCase {
 		$this->assertStringContainsString( 'value="delete"', $html );
 	}
 
-	public function test_the_tab_stays_within_twelve_queries_of_ours() {
+	/**
+	 * Render the whole Entries tab once and return the queries of ours it made, as SPEC §10 counts them.
+	 *
+	 * @return array<int, array> Each query as WordPress logs it: SQL, time, caller list.
+	 */
+	private function our_queries(): array {
 		global $wpdb;
 		if ( ! defined( 'SAVEQUERIES' ) ) {
 			define( 'SAVEQUERIES', true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedConstantFound -- WordPress's own constant.
@@ -246,14 +251,73 @@ class EntriesTableTest extends WP_UnitTestCase {
 		}
 		$_GET['tab'] = 'entries';
 		wp_cache_flush();
+		wp_load_alloptions(); // A real request has loaded these before our screen renders: not ours to count.
 		$wpdb->queries = array();
 		ob_start();
 		Screen::render();
 		ob_end_clean();
-		$ours = array_filter(
+		return array_filter(
 			$wpdb->queries,
 			static fn( $query ) => 1 === preg_match( '/Performant\\\\FormsToCrm\\\\(?!Tests\\\\)/', (string) $query[2] ) && false === strpos( (string) $query[2], 'ActionScheduler' ) // Action Scheduler (Fluent Forms bundles it) is not ours to budget.
 		);
-		$this->assertLessThanOrEqual( 12, count( $ours ), "Our queries:\n" . implode( "\n", array_map( static fn( $query ) => $query[0] . ' <- ' . $query[2], $ours ) ) );
+	}
+
+	/**
+	 * The failure message for a budget check: each of our queries and its caller.
+	 *
+	 * @param array<int, array> $ours The queries of ours.
+	 */
+	private function budget_message( array $ours ): string {
+		return "Our queries:\n" . implode( "\n", array_map( static fn( $query ) => $query[0] . ' <- ' . $query[2], $ours ) );
+	}
+
+	public function test_the_tab_stays_within_twelve_queries_of_ours() {
+		$ours = $this->our_queries();
+		$this->assertLessThanOrEqual( 12, count( $ours ), $this->budget_message( $ours ) );
+	}
+
+	/**
+	 * SPEC §10: 12 on a single site, 13 on multisite (core's `active_sitewide_plugins` read for the diagnostics block).
+	 */
+	public function test_the_tab_with_all_three_form_plugins_stays_within_budget() {
+		if ( ! defined( 'WPCF7_VERSION' ) || ! defined( 'WPFORMS_VERSION' ) || ! defined( 'FLUENTFORM_VERSION' ) ) {
+			$this->markTestSkipped( 'Contact Form 7, WPForms and Fluent Forms must all be active.' );
+		}
+		// One lab form in each plugin (the fixture the Playwright suite uses), with one entry from each.
+		$fluent_before = array_column( Forms::get( 'fluentforms' )->forms(), 'id' );
+		$forms         = array_intersect_key( require dirname( __DIR__ ) . '/fixtures/forms-to-crm.php', array_flip( array( 'cf7', 'wpforms', 'fluentforms' ) ) );
+		Entries::delete_all();
+		foreach ( $forms as $source => $form_id ) {
+			Entries::insert(
+				array(
+					'source'  => $source,
+					'form_id' => $form_id,
+					'created' => gmdate( 'Y-m-d H:i:s' ),
+					'status'  => 'queued',
+					'crm'     => 'hubspot',
+					'email'   => $source . '@example.com',
+				)
+			);
+		}
+		$this->assertCount( 3, $forms, 'The fixture must give one form in each of the three plugins.' );
+		$ours = $this->our_queries();
+		$this->forget_fluent_form( $forms['fluentforms'], $fluent_before );
+		$this->assertLessThanOrEqual( is_multisite() ? 13 : 12, count( $ours ), $this->budget_message( $ours ) );
+	}
+
+	/**
+	 * Delete the Fluent Forms lab form when this test created it. Fluent's tables are temporary tables in the
+	 * test run, outside the test's transaction, so the row would outlive the test (MappingsTest expects no form 1).
+	 *
+	 * @param int        $form_id The lab form's id.
+	 * @param array<int> $before  The Fluent form ids that existed before the test.
+	 */
+	private function forget_fluent_form( int $form_id, array $before ): void {
+		global $wpdb;
+		if ( in_array( $form_id, $before, true ) ) {
+			return;
+		}
+		$wpdb->delete( $wpdb->prefix . 'fluentform_forms', array( 'id' => $form_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- test clean-up of another plugin's table.
+		$wpdb->delete( $wpdb->prefix . 'fluentform_form_meta', array( 'form_id' => $form_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as above.
 	}
 }

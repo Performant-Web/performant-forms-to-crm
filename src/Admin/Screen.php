@@ -77,7 +77,8 @@ final class Screen {
 		$connection = Connection::get();
 		$empty      = null === $connection && array() === Mappings::all() && 0 === array_sum( $counts );
 		$tab        = self::tab( null !== $connection, array_sum( $counts ) > 0 );
-		$header     = Status::header( $counts );
+		$attention  = Status::attention_count(); // Once: the header and the diagnostics block both show it.
+		$header     = Status::header( $counts, $attention );
 		if ( 'entries' === $tab && '/entries/resend' === ( $header['action']['route'] ?? '' ) ) {
 			// The list below has its own counted "Resend all failed (n)" (F5); the header's copy would be a second one.
 			// Only that action goes: Dismiss and Send now have no copy in the list and stay in the header.
@@ -96,7 +97,7 @@ final class Screen {
 				if ( null !== $connection ) {
 					self::alert_box();
 				}
-				EntriesTable::render( self::entries_query(), null !== $connection );
+				EntriesTable::render( self::entries_query(), null !== $connection, $counts );
 			} elseif ( 'forms' === $tab ) {
 				FormsTab::render( null, self::query( 'edit' ) );
 			} else {
@@ -104,7 +105,7 @@ final class Screen {
 			}
 		}
 		self::foot();
-		self::diagnostics( $header, $counts );
+		self::diagnostics( $header, $counts, $attention );
 		echo '</div>';
 	}
 
@@ -126,13 +127,14 @@ final class Screen {
 	/**
 	 * Copy diagnostics (F7, CORE C8): a button and the block in a read-only box, which works without JavaScript.
 	 *
-	 * @param array<string, mixed> $header Status::header()'s line, already built.
-	 * @param array<string, int>   $counts Entries by status.
+	 * @param array<string, mixed> $header    Status::header()'s line, already built.
+	 * @param array<string, int>   $counts    Entries by status.
+	 * @param int                  $attention Forms needing attention.
 	 */
-	private static function diagnostics( array $header, array $counts ): void {
+	private static function diagnostics( array $header, array $counts, int $attention ): void {
 		echo '<details class="perfcrm-diagnostics"><summary>' . esc_html__( 'Diagnostics', 'performant-forms-to-crm' ) . '</summary>';
 		printf( '<p><label for="perfcrm-diagnostics">%s</label><br>', esc_html__( 'Diagnostics', 'performant-forms-to-crm' ) );
-		printf( '<textarea id="perfcrm-diagnostics" class="large-text code" rows="12" readonly>%s</textarea></p>', esc_textarea( Status::diagnostics( $header, $counts ) ) );
+		printf( '<textarea id="perfcrm-diagnostics" class="large-text code" rows="12" readonly>%s</textarea></p>', esc_textarea( Status::diagnostics( $header, $counts, $attention ) ) );
 		printf( '<p><button type="button" class="button" data-perfcrm-copy="perfcrm-diagnostics" data-perfcrm-copied="%s">%s</button></p></details>', esc_attr__( 'Copied.', 'performant-forms-to-crm' ), esc_html__( 'Copy diagnostics', 'performant-forms-to-crm' ) );
 	}
 

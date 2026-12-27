@@ -626,6 +626,7 @@ Indexes: `(status, next_try)` for the job and the status header's counts; `(crea
 | `SendJob` | 20 entries or 20 seconds per batch; one entry at a time; nothing scheduled when nothing is waiting | job runner test with the lab |
 | `CleanupJob` | 500 rows per batch, once a day | job runner test |
 | Our screen, each tab, at 10,000 entries | 12 queries of ours or fewer; under 300 ms (nightly) | large product fixture |
+| The Entries tab with Contact Form 7, WPForms and Fluent Forms active, one entry from a form of each | 12 queries of ours or fewer on a single site, 13 on multisite (core's `active_sitewide_plugins` read for the diagnostics block); counted after `alloptions` is loaded, as it is in a real request | `EntriesTableTest`, skipped with the reason when any of the three is inactive |
 | Our admin script and style | `mapping.js` 15 KB or less and the stylesheet 4 KB or less, gzipped; loaded only on our screen | the build's size check |
 | Autoloaded options | under 100 bytes (the schema version) | autoload test (STANDARDS §4.3) |
 

@@ -97,11 +97,14 @@ final class WPForms implements Integration {
 		$forms = array();
 		foreach ( get_posts(
 			array(
-				'post_type'      => self::POST_TYPE,
-				'post_status'    => 'publish',
-				'orderby'        => 'title',
-				'order'          => 'ASC',
-				'posts_per_page' => self::MAX_FORMS,
+				'post_type'              => self::POST_TYPE,
+				'post_status'            => 'publish',
+				'orderby'                => 'title',
+				'order'                  => 'ASC',
+				'posts_per_page'         => self::MAX_FORMS,
+				// Only the id and title are read: no meta or term cache to prime.
+				'update_post_meta_cache' => false,
+				'update_post_term_cache' => false,
 			)
 		) as $post ) {
 			$forms[] = array(
