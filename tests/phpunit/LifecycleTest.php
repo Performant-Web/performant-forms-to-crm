@@ -23,6 +23,13 @@ class LifecycleTest extends WP_UnitTestCase {
 
 	use RealTables;
 
+	/**
+	 * Sites a test created, deleted after it.
+	 *
+	 * @var int[]
+	 */
+	private $sites = array();
+
 	public function set_up() {
 		parent::set_up();
 		$this->use_real_tables();
@@ -30,6 +37,9 @@ class LifecycleTest extends WP_UnitTestCase {
 	}
 
 	public function tear_down() {
+		foreach ( $this->sites as $id ) {
+			wp_delete_site( $id );
+		}
 		Lifecycle::uninstall();
 		Lifecycle::ensure_installed();
 		$this->remove_our_options();
@@ -151,6 +161,54 @@ class LifecycleTest extends WP_UnitTestCase {
 		$this->assertSame( array(), $wpdb->get_col( "SELECT slug FROM {$groups} WHERE slug = 'perfcrm'" ) );
 		$this->assertSame( array(), $wpdb->get_col( $wpdb->prepare( "SELECT action_id FROM {$actions} WHERE action_id = %d", $id ) ) );
 		$this->assertNotSame( array(), $wpdb->get_col( $wpdb->prepare( "SELECT action_id FROM {$actions} WHERE action_id = %d", $other ) ), 'Another plugin\'s action stays.' );
+	}
+
+	public function test_uninstall_removes_our_action_scheduler_group_on_every_site() {
+		if ( ! is_multisite() ) {
+			$this->markTestSkipped( 'Multisite only (bin/check runs the multisite pass).' );
+		}
+		if ( ! function_exists( 'as_schedule_single_action' ) ) {
+			$this->markTestSkipped( 'Action Scheduler is not loaded (it is, with Fluent Forms active).' );
+		}
+		$this->sites[] = (int) self::factory()->blog->create();
+		$scheduled     = array();
+		foreach ( array( get_current_blog_id(), $this->sites[0] ) as $site ) {
+			switch_to_blog( $site );
+			// Action Scheduler makes a new site's tables on its next init; do that here.
+			( new \ActionScheduler_StoreSchema() )->register_tables( true );
+			( new \ActionScheduler_LoggerSchema() )->register_tables( true );
+			$ours = as_schedule_single_action( time() + 60, 'perfcrm_job_send', array(), Lifecycle::ACTION_GROUP );
+			$this->assertNotSame( 0, $ours );
+			$this->assertNotSame( array(), $this->action_scheduler_logs( $ours ), 'The test needs a log row of ours.' );
+			$scheduled[ $site ] = array( $ours, as_schedule_single_action( time() + 60, 'someone_elses_job', array(), 'someone-else' ) );
+			restore_current_blog();
+		}
+
+		Lifecycle::uninstall();
+
+		global $wpdb;
+		foreach ( $scheduled as $site => list( $ours, $other ) ) {
+			switch_to_blog( $site );
+			$groups  = $wpdb->prefix . 'actionscheduler_groups';
+			$actions = $wpdb->prefix . 'actionscheduler_actions';
+			$this->assertSame( array(), $wpdb->get_col( $wpdb->prepare( "SELECT slug FROM {$groups} WHERE slug = %s", Lifecycle::ACTION_GROUP ) ), "Our group is gone on site {$site}." );
+			$this->assertSame( array(), $wpdb->get_col( $wpdb->prepare( "SELECT action_id FROM {$actions} WHERE action_id = %d", $ours ) ), "Our action is gone on site {$site}." );
+			$this->assertSame( array(), $this->action_scheduler_logs( $ours ), "Our action's logs are gone on site {$site}." );
+			$this->assertNotSame( array(), $wpdb->get_col( $wpdb->prepare( "SELECT action_id FROM {$actions} WHERE action_id = %d", $other ) ), "Another plugin's action stays on site {$site}." );
+			restore_current_blog();
+		}
+	}
+
+	/**
+	 * Action Scheduler's log rows for an action on the current site.
+	 *
+	 * @param int $action_id The action.
+	 * @return string[]
+	 */
+	private function action_scheduler_logs( int $action_id ): array {
+		global $wpdb;
+		$logs = $wpdb->prefix . 'actionscheduler_logs';
+		return $wpdb->get_col( $wpdb->prepare( "SELECT log_id FROM {$logs} WHERE action_id = %d", $action_id ) );
 	}
 
 	public function test_uninstall_with_keep_settings_keeps_only_the_mappings_the_settings_and_that_choice() {
