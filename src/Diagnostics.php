@@ -25,12 +25,13 @@ final class Diagnostics {
 	/**
 	 * The whole block, one `Label: value` per line.
 	 *
-	 * @param array<string, mixed>|null $header The status header, when the caller already has it.
-	 * @param array<string, int>|null   $counts Entries by status, when the caller already has them.
+	 * @param array<string, mixed>|null $header    The status header, when the caller already has it.
+	 * @param array<string, int>|null   $counts    Entries by status, when the caller already has them.
+	 * @param int|null                  $attention Forms needing attention, when the caller already has it.
 	 */
-	public static function text( ?array $header = null, ?array $counts = null ): string {
+	public static function text( ?array $header = null, ?array $counts = null, ?int $attention = null ): string {
 		$lines = self::common();
-		foreach ( self::fields( $counts ) as $label => $value ) {
+		foreach ( self::fields( $counts, $attention ) as $label => $value ) {
 			$lines[] = $label . ': ' . $value;
 		}
 		$lines[] = 'Log (last 20, newest first):';
@@ -45,10 +46,11 @@ final class Diagnostics {
 	/**
 	 * Parts 2 to 6 as label => value.
 	 *
-	 * @param array<string, int>|null $counts Entries by status, when the caller already has them.
+	 * @param array<string, int>|null $counts    Entries by status, when the caller already has them.
+	 * @param int|null                $attention Forms needing attention, when the caller already has it.
 	 * @return array<string, string>
 	 */
-	public static function fields( ?array $counts = null ): array {
+	public static function fields( ?array $counts = null, ?int $attention = null ): array {
 		$connection = Connection::get();
 		$state      = get_option( Connection::STATE_OPTION, array() );
 		$state      = is_array( $state ) ? $state : array();
@@ -62,7 +64,7 @@ final class Diagnostics {
 			'Connection'              => self::connection( $connection ),
 			'Entries'                 => self::entries( $counts ),
 			'Mapped forms'            => self::mapped(),
-			'Forms needing attention' => (string) self::attention(),
+			'Forms needing attention' => (string) ( $attention ?? Status::attention_count() ),
 			'Retention'               => CleanupJob::retention_days() . ' days',
 			'Keep settings on delete' => get_option( Lifecycle::KEEP_OPTION, false ) ? 'yes' : 'no',
 			'Alert'                   => Alert::is_on() ? 'on' : 'off',
@@ -169,17 +171,6 @@ final class Diagnostics {
 			$parts[] = $source . ' ' . ( $n['on'] ?? 0 ) . ' on' . ( ( $n['off'] ?? 0 ) > 0 ? ', ' . $n['off'] . ' off' : '' );
 		}
 		return array() === $parts ? 'none' : implode( '; ', $parts );
-	}
-
-	/**
-	 * Mappings with something that needs attention.
-	 */
-	private static function attention(): int {
-		$count = 0;
-		foreach ( Mappings::all() as $mapping ) {
-			$count += array() === Mappings::attention( $mapping ) ? 0 : 1;
-		}
-		return $count;
 	}
 
 	/**

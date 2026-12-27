@@ -251,6 +251,7 @@ class EntriesTableTest extends WP_UnitTestCase {
 		}
 		$_GET['tab'] = 'entries';
 		wp_cache_flush();
+		wp_load_alloptions(); // A real request has loaded these before our screen renders: not ours to count.
 		$wpdb->queries = array();
 		ob_start();
 		Screen::render();
@@ -275,7 +276,10 @@ class EntriesTableTest extends WP_UnitTestCase {
 		$this->assertLessThanOrEqual( 12, count( $ours ), $this->budget_message( $ours ) );
 	}
 
-	public function test_the_tab_with_all_three_form_plugins_stays_within_twelve_queries_of_ours() {
+	/**
+	 * SPEC §10: 12 on a single site, 13 on multisite (core's `active_sitewide_plugins` read for the diagnostics block).
+	 */
+	public function test_the_tab_with_all_three_form_plugins_stays_within_budget() {
 		if ( ! defined( 'WPCF7_VERSION' ) || ! defined( 'WPFORMS_VERSION' ) || ! defined( 'FLUENTFORM_VERSION' ) ) {
 			$this->markTestSkipped( 'Contact Form 7, WPForms and Fluent Forms must all be active.' );
 		}
@@ -296,6 +300,6 @@ class EntriesTableTest extends WP_UnitTestCase {
 		}
 		$this->assertCount( 3, $forms, 'The fixture must give one form in each of the three plugins.' );
 		$ours = $this->our_queries();
-		$this->assertLessThanOrEqual( 12, count( $ours ), $this->budget_message( $ours ) );
+		$this->assertLessThanOrEqual( is_multisite() ? 13 : 12, count( $ours ), $this->budget_message( $ours ) );
 	}
 }

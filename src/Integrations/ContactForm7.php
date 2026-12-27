@@ -86,6 +86,8 @@ final class ContactForm7 implements Integration {
 				'orderby'        => 'title',
 				'order'          => 'ASC',
 				'posts_per_page' => self::MAX_FORMS,
+				// No pagination, so no FOUND_ROWS(). The meta cache stays: CF7 builds each form from its meta.
+				'no_found_rows'  => true,
 			)
 		) as $form ) {
 			$forms[] = array(

@@ -24,10 +24,11 @@ final class Status {
 	/**
 	 * The status header: `colour`, `text`, and optionally `link` (url, label) and `action` (label, route, method).
 	 *
-	 * @param array<string, int>|null $counts Entries by status, when the caller already has them (the screen does: one query, not two).
+	 * @param array<string, int>|null $counts    Entries by status, when the caller already has them (the screen does: one query, not two).
+	 * @param int|null                $attention attention_count(), when the caller already has it (the screen does, for diagnostics too).
 	 * @return array<string, mixed>
 	 */
-	public static function header( ?array $counts = null ): array {
+	public static function header( ?array $counts = null, ?int $attention = null ): array {
 		$installed = Lifecycle::ensure_installed();
 		if ( is_wp_error( $installed ) ) {
 			/* translators: %s: the database error. */
@@ -43,17 +44,18 @@ final class Status {
 		if ( 'broken' === ( $connection['state'] ?? '' ) ) {
 			return self::broken( $crm, (string) ( $connection['reason'] ?? '' ), $waiting );
 		}
-		return self::connected( $crm, $counts, $waiting );
+		return self::connected( $crm, $counts, $waiting, $attention );
 	}
 
 	/**
 	 * The Copy diagnostics block (F7, CORE C8).
 	 *
-	 * @param array<string, mixed>|null $header The header, when the caller has it already.
-	 * @param array<string, int>|null   $counts Entries by status, when the caller has them already.
+	 * @param array<string, mixed>|null $header    The header, when the caller has it already.
+	 * @param array<string, int>|null   $counts    Entries by status, when the caller has them already.
+	 * @param int|null                  $attention attention_count(), when the caller has it already.
 	 */
-	public static function diagnostics( ?array $header = null, ?array $counts = null ): string {
-		return Diagnostics::text( $header, $counts );
+	public static function diagnostics( ?array $header = null, ?array $counts = null, ?int $attention = null ): string {
+		return Diagnostics::text( $header, $counts, $attention );
 	}
 
 	/**
@@ -172,12 +174,13 @@ final class Status {
 	/**
 	 * The lines that apply while connected, from red `failed` down to green.
 	 *
-	 * @param string             $crm     The CRM's label.
-	 * @param array<string, int> $counts  Rows by status.
-	 * @param int                $waiting Entries waiting.
+	 * @param string             $crm       The CRM's label.
+	 * @param array<string, int> $counts    Rows by status.
+	 * @param int                $waiting   Entries waiting.
+	 * @param int|null           $attention Forms needing attention, when the caller has it.
 	 * @return array<string, mixed>
 	 */
-	private static function connected( string $crm, array $counts, int $waiting ): array {
+	private static function connected( string $crm, array $counts, int $waiting, ?int $attention ): array {
 		$failed = $counts['failed'] ?? 0;
 		if ( $failed > 0 ) {
 			/* translators: %d: number of entries. */
@@ -212,7 +215,7 @@ final class Status {
 			/* translators: 1: number of entries, 2: a time. */
 			return self::line( 'amber', sprintf( _n( '%1$d entry will be tried again; the next at %2$s.', '%1$d entries will be tried again; the next at %2$s.', $retry, 'performant-forms-to-crm' ), $retry, self::local_time( (string) Entries::earliest_retry() ) ) );
 		}
-		$attention = self::attention_count();
+		$attention = $attention ?? self::attention_count();
 		if ( $attention > 0 ) {
 			/* translators: %d: number of forms. */
 			$line         = self::line( 'amber', sprintf( _n( '%d form needs attention.', '%d forms need attention.', $attention, 'performant-forms-to-crm' ), $attention ) );
@@ -251,7 +254,7 @@ final class Status {
 	/**
 	 * How many mappings, On or Off, have something that needs attention.
 	 */
-	private static function attention_count(): int {
+	public static function attention_count(): int {
 		$count = 0;
 		foreach ( Mappings::all() as $mapping ) {
 			$count += array() === Mappings::attention( $mapping ) ? 0 : 1;
