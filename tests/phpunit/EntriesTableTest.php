@@ -284,7 +284,8 @@ class EntriesTableTest extends WP_UnitTestCase {
 			$this->markTestSkipped( 'Contact Form 7, WPForms and Fluent Forms must all be active.' );
 		}
 		// One lab form in each plugin (the fixture the Playwright suite uses), with one entry from each.
-		$forms = array_intersect_key( require dirname( __DIR__ ) . '/fixtures/forms-to-crm.php', array_flip( array( 'cf7', 'wpforms', 'fluentforms' ) ) );
+		$fluent_before = array_column( Forms::get( 'fluentforms' )->forms(), 'id' );
+		$forms         = array_intersect_key( require dirname( __DIR__ ) . '/fixtures/forms-to-crm.php', array_flip( array( 'cf7', 'wpforms', 'fluentforms' ) ) );
 		Entries::delete_all();
 		foreach ( $forms as $source => $form_id ) {
 			Entries::insert(
@@ -300,6 +301,23 @@ class EntriesTableTest extends WP_UnitTestCase {
 		}
 		$this->assertCount( 3, $forms, 'The fixture must give one form in each of the three plugins.' );
 		$ours = $this->our_queries();
+		$this->forget_fluent_form( $forms['fluentforms'], $fluent_before );
 		$this->assertLessThanOrEqual( is_multisite() ? 13 : 12, count( $ours ), $this->budget_message( $ours ) );
+	}
+
+	/**
+	 * Delete the Fluent Forms lab form when this test created it. Fluent's tables are temporary tables in the
+	 * test run, outside the test's transaction, so the row would outlive the test (MappingsTest expects no form 1).
+	 *
+	 * @param int        $form_id The lab form's id.
+	 * @param array<int> $before  The Fluent form ids that existed before the test.
+	 */
+	private function forget_fluent_form( int $form_id, array $before ): void {
+		global $wpdb;
+		if ( in_array( $form_id, $before, true ) ) {
+			return;
+		}
+		$wpdb->delete( $wpdb->prefix . 'fluentform_forms', array( 'id' => $form_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- test clean-up of another plugin's table.
+		$wpdb->delete( $wpdb->prefix . 'fluentform_form_meta', array( 'form_id' => $form_id ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- as above.
 	}
 }
