@@ -102,7 +102,8 @@ final class FluentForms implements Integration {
 		$table = $wpdb->prefix . 'fluentform_forms';
 		$rows  = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT id, title FROM {$table} WHERE status = 'published' ORDER BY title ASC, id ASC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				"SELECT id, title FROM %i WHERE status = 'published' ORDER BY title ASC, id ASC LIMIT %d",
+				$table,
 				self::MAX_FORMS
 			)
 		);
@@ -128,7 +129,7 @@ final class FluentForms implements Integration {
 		}
 		$table = $wpdb->prefix . 'fluentform_forms';
 		$json  = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->prepare( "SELECT form_fields FROM {$table} WHERE id = %d", $form_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->prepare( 'SELECT form_fields FROM %i WHERE id = %d', $table, $form_id )
 		);
 		if ( null === $json ) {
 			return null;
@@ -228,7 +229,7 @@ final class FluentForms implements Integration {
 		global $wpdb;
 		$table  = $wpdb->prefix . 'fluentform_submissions';
 		$status = $wpdb->get_var( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
-			$wpdb->prepare( "SELECT status FROM {$table} WHERE id = %d", $submission_id ) // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+			$wpdb->prepare( 'SELECT status FROM %i WHERE id = %d', $table, $submission_id )
 		);
 		return 'spam' === $status;
 	}

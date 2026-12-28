@@ -64,13 +64,16 @@ final class Entries {
 		global $wpdb;
 		$table = self::table();
 		$max   = (int) apply_filters( 'perfcrm_max_entries', self::MAX_ENTRIES );
-		if ( (int) self::quietly( fn() => $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" ) ) < $max ) {
+		if ( (int) self::quietly( fn() => $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) ) ) < $max ) {
 			return;
 		}
 		$victim = $wpdb->get_row(
-			"SELECT id, status FROM {$table}
+			$wpdb->prepare(
+				"SELECT id, status FROM %i
 			ORDER BY CASE WHEN status IN ('sent','skipped') THEN 0 WHEN status = 'failed' THEN 1 ELSE 2 END, id ASC
 			LIMIT 1",
+				$table
+			),
 			ARRAY_A
 		);
 		if ( ! is_array( $victim ) ) {
@@ -93,7 +96,7 @@ final class Entries {
 	public static function get( int $id ): ?array {
 		global $wpdb;
 		$table = self::table();
-		$row   = self::quietly( fn() => $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A ) );
+		$row   = self::quietly( fn() => $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $table, $id ), ARRAY_A ) );
 		return is_array( $row ) ? $row : null;
 	}
 
@@ -122,7 +125,7 @@ final class Entries {
 		}
 		$table        = self::table();
 		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-		return (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE id IN ({$placeholders})", $ids ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The placeholders are built above.
+		return (int) $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE id IN ({$placeholders})", array_merge( array( $table ), $ids ) ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The placeholders are built above.
 	}
 
 	/**
@@ -135,7 +138,7 @@ final class Entries {
 		$table   = self::table();
 		$deleted = 0;
 		do {
-			$batch    = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE status = 'failed' LIMIT %d", self::BATCH ) );
+			$batch    = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE status = 'failed' LIMIT %d", $table, self::BATCH ) );
 			$deleted += $batch;
 		} while ( self::BATCH === $batch );
 		return $deleted;
@@ -158,7 +161,7 @@ final class Entries {
 		}
 		$table        = self::table();
 		$placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
-		$resendable   = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$table} WHERE id IN ({$placeholders}) AND status IN ('queued','retry','failed')", $ids ) ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The placeholders are built above.
+		$resendable   = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM %i WHERE id IN ({$placeholders}) AND status IN ('queued','retry','failed')", array_merge( array( $table ), $ids ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The placeholders are built above.
 		$resent       = array_values( array_intersect( $ids, $resendable ) );
 		self::requeue( $resent );
 		return array(
@@ -175,7 +178,7 @@ final class Entries {
 	public static function resend_failed(): array {
 		global $wpdb;
 		$table = self::table();
-		$ids   = array_map( 'intval', (array) $wpdb->get_col( "SELECT id FROM {$table} WHERE status = 'failed' ORDER BY id" ) );
+		$ids   = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM %i WHERE status = 'failed' ORDER BY id", $table ) ) );
 		self::requeue( $ids );
 		return array(
 			'resent'  => $ids,
@@ -198,10 +201,10 @@ final class Entries {
 		foreach ( array_chunk( $ids, self::BATCH ) as $chunk ) {
 			$placeholders = implode( ',', array_fill( 0, count( $chunk ), '%d' ) );
 			$wpdb->query(
-				$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- The placeholders are built above.
-					"UPDATE {$table} SET status = 'queued', reason = NULL, attempts = 0, next_try = %s, last_code = NULL, last_error = NULL
+				$wpdb->prepare( // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- The placeholders are built above.
+					"UPDATE %i SET status = 'queued', reason = NULL, attempts = 0, next_try = %s, last_code = NULL, last_error = NULL
 					WHERE id IN ({$placeholders}) AND status IN ('queued','retry','failed')",
-					array_merge( array( Clock::mysql() ), $chunk )
+					array_merge( array( $table, Clock::mysql() ), $chunk )
 				)
 			);
 		}
@@ -220,7 +223,7 @@ final class Entries {
 		$table = self::table();
 		$rows  = self::quietly(
 			fn() => $wpdb->get_results(
-				$wpdb->prepare( "SELECT id, status FROM {$table} WHERE created < %s ORDER BY created ASC, id ASC LIMIT %d", $cutoff, max( 0, $limit ) ),
+				$wpdb->prepare( 'SELECT id, status FROM %i WHERE created < %s ORDER BY created ASC, id ASC LIMIT %d', $table, $cutoff, max( 0, $limit ) ),
 				ARRAY_A
 			)
 		);
@@ -252,7 +255,7 @@ final class Entries {
 		$offset   = max( 0, $page - 1 ) * $per_page;
 		$rows     = self::quietly(
 			fn() => $wpdb->get_results(
-				$wpdb->prepare( "SELECT * FROM {$table} WHERE email = %s ORDER BY created ASC, id ASC LIMIT %d OFFSET %d", $email, $per_page, $offset ),
+				$wpdb->prepare( 'SELECT * FROM %i WHERE email = %s ORDER BY created ASC, id ASC LIMIT %d OFFSET %d', $table, $email, $per_page, $offset ),
 				ARRAY_A
 			)
 		);
@@ -271,7 +274,7 @@ final class Entries {
 		$table = self::table();
 		$rows  = self::quietly(
 			fn() => $wpdb->get_results(
-				$wpdb->prepare( "SELECT id, status, crm FROM {$table} WHERE email = %s ORDER BY id ASC LIMIT %d", $email, max( 1, $limit ) ),
+				$wpdb->prepare( 'SELECT id, status, crm FROM %i WHERE email = %s ORDER BY id ASC LIMIT %d', $table, $email, max( 1, $limit ) ),
 				ARRAY_A
 			)
 		);
@@ -296,7 +299,7 @@ final class Entries {
 	public static function delete_all(): int {
 		global $wpdb;
 		$table = self::table();
-		return (int) $wpdb->query( "DELETE FROM {$table}" );
+		return (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $table ) );
 	}
 
 	/**
@@ -312,7 +315,8 @@ final class Entries {
 		$rows  = self::quietly(
 			fn() => $wpdb->get_results(
 				$wpdb->prepare(
-					"SELECT * FROM {$table} WHERE status IN ('queued','retry') AND next_try <= %s ORDER BY next_try ASC, id ASC LIMIT %d",
+					'SELECT * FROM %i WHERE status IN (\'queued\',\'retry\') AND next_try <= %s ORDER BY next_try ASC, id ASC LIMIT %d',
+					$table,
 					$now,
 					max( 0, $limit )
 				),
@@ -328,7 +332,7 @@ final class Entries {
 	public static function earliest_retry(): ?string {
 		global $wpdb;
 		$table = self::table();
-		$value = self::quietly( fn() => $wpdb->get_var( "SELECT MIN(next_try) FROM {$table} WHERE status = 'retry'" ) );
+		$value = self::quietly( fn() => $wpdb->get_var( $wpdb->prepare( "SELECT MIN(next_try) FROM %i WHERE status = 'retry'", $table ) ) );
 		return is_string( $value ) ? $value : null;
 	}
 
@@ -340,7 +344,7 @@ final class Entries {
 	public static function count_sent_since( string $since ): int {
 		global $wpdb;
 		$table = self::table();
-		return (int) self::quietly( fn() => $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE status = 'sent' AND sent_at >= %s", $since ) ) );
+		return (int) self::quietly( fn() => $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = 'sent' AND sent_at >= %s", $table, $since ) ) );
 	}
 
 	/**
@@ -351,7 +355,7 @@ final class Entries {
 	public static function count_by_status(): array {
 		global $wpdb;
 		$table  = self::table();
-		$rows   = self::quietly( fn() => $wpdb->get_results( "SELECT status, COUNT(*) AS n FROM {$table} GROUP BY status", ARRAY_A ) );
+		$rows   = self::quietly( fn() => $wpdb->get_results( $wpdb->prepare( 'SELECT status, COUNT(*) AS n FROM %i GROUP BY status', $table ), ARRAY_A ) );
 		$counts = array();
 		foreach ( is_array( $rows ) ? $rows : array() as $row ) {
 			$counts[ (string) $row['status'] ] = (int) $row['n'];
@@ -367,11 +371,10 @@ final class Entries {
 	public static function count_undelivered( ?string $other_than_crm = null ): int {
 		global $wpdb;
 		$table = self::table();
-		$sql   = "SELECT COUNT(*) FROM {$table} WHERE status IN ('queued','retry','failed')";
-		if ( null !== $other_than_crm ) {
-			$sql = $wpdb->prepare( $sql . ' AND crm <> %s', $other_than_crm ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared here.
+		if ( null === $other_than_crm ) {
+			return (int) self::quietly( fn() => $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status IN ('queued','retry','failed')", $table ) ) );
 		}
-		return (int) self::quietly( fn() => $wpdb->get_var( $sql ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared above.
+		return (int) self::quietly( fn() => $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status IN ('queued','retry','failed') AND crm <> %s", $table, $other_than_crm ) ) );
 	}
 
 	/**
@@ -382,7 +385,7 @@ final class Entries {
 	public static function undelivered_crm( string $other_than_crm ): ?string {
 		global $wpdb;
 		$table = self::table();
-		$crm   = self::quietly( fn() => $wpdb->get_var( $wpdb->prepare( "SELECT crm FROM {$table} WHERE status IN ('queued','retry','failed') AND crm <> %s ORDER BY id LIMIT 1", $other_than_crm ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- The table name is ours.
+		$crm   = self::quietly( fn() => $wpdb->get_var( $wpdb->prepare( "SELECT crm FROM %i WHERE status IN ('queued','retry','failed') AND crm <> %s ORDER BY id LIMIT 1", $table, $other_than_crm ) ) );
 		return null === $crm ? null : (string) $crm;
 	}
 
@@ -430,8 +433,8 @@ final class Entries {
 		list( $where, $values) = self::where( $filters );
 		$values[]              = max( 1, $per_page );
 		$values[]              = max( 0, $page - 1 ) * max( 1, $per_page );
-		$sql                   = "SELECT id, source, form_id, created, status, reason, attempts, next_try, crm, crm_id, crm_new, fields, left_out, last_code, last_error, email FROM {$table} WHERE {$where} ORDER BY created DESC, id DESC LIMIT %d OFFSET %d";
-		$rows                  = self::quietly( fn() => $wpdb->get_results( $wpdb->prepare( $sql, $values ), ARRAY_A ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholders are built in where().
+		$sql                   = "SELECT id, source, form_id, created, status, reason, attempts, next_try, crm, crm_id, crm_new, fields, left_out, last_code, last_error, email FROM %i WHERE {$where} ORDER BY created DESC, id DESC LIMIT %d OFFSET %d";
+		$rows                  = self::quietly( fn() => $wpdb->get_results( $wpdb->prepare( $sql, array_merge( array( $table ), $values ) ), ARRAY_A ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholders are built in where().
 		return is_array( $rows ) ? $rows : array();
 	}
 
@@ -444,9 +447,8 @@ final class Entries {
 		global $wpdb;
 		$table                 = self::table();
 		list( $where, $values) = self::where( $filters );
-		$sql                   = "SELECT COUNT(*) FROM {$table} WHERE {$where}";
-		$sql                   = array() === $values ? $sql : $wpdb->prepare( $sql, $values ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Placeholders are built in where().
-		return (int) self::quietly( fn() => $wpdb->get_var( $sql ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Prepared above.
+		$sql                   = "SELECT COUNT(*) FROM %i WHERE {$where}";
+		return (int) self::quietly( fn() => $wpdb->get_var( $wpdb->prepare( $sql, array_merge( array( $table ), $values ) ) ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- where() gives fixed clauses with placeholders.
 	}
 
 	/**
@@ -457,7 +459,7 @@ final class Entries {
 	public static function forms_with_rows(): array {
 		global $wpdb;
 		$table = self::table();
-		$rows  = self::quietly( fn() => $wpdb->get_results( "SELECT DISTINCT source, form_id FROM {$table} ORDER BY source, form_id", ARRAY_A ) );
+		$rows  = self::quietly( fn() => $wpdb->get_results( $wpdb->prepare( 'SELECT DISTINCT source, form_id FROM %i ORDER BY source, form_id', $table ), ARRAY_A ) );
 		return array_map(
 			static fn( array $row ): array => array(
 				'source'  => (string) $row['source'],

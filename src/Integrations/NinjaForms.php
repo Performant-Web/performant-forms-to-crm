@@ -123,7 +123,8 @@ class NinjaForms implements Integration {
 		$table = $wpdb->prefix . 'nf3_forms';
 		$rows  = $wpdb->get_results( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 			$wpdb->prepare(
-				"SELECT id, title FROM {$table} ORDER BY title ASC, id ASC LIMIT %d", // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+				'SELECT id, title FROM %i ORDER BY title ASC, id ASC LIMIT %d',
+				$table,
 				self::MAX_FORMS
 			)
 		);
