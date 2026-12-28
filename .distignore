@@ -19,6 +19,14 @@ composer.json
 composer.lock
 package.json
 package-lock.json
+yarn.lock
+pnpm-lock.yaml
+bunfig.toml
+.gitmodules
+.npmrc
+.yarnrc
+.yarnrc.yml
+docs/release-read.md
 phpcs.xml.dist
 phpstan.neon.dist
 phpunit.xml.dist

@@ -144,7 +144,7 @@ final class Lifecycle {
 		$table = Entries::table();
 		if ( ! self::has_left_out() ) {
 			$suppressed = $wpdb->suppress_errors( true );
-			$wpdb->query( "ALTER TABLE {$table} ADD COLUMN left_out TEXT NULL" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- our table, a migration.
+			$wpdb->query( $wpdb->prepare( 'ALTER TABLE %i ADD COLUMN left_out TEXT NULL', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- our table, a migration.
 			$error = (string) $wpdb->last_error;
 			$wpdb->suppress_errors( $suppressed );
 			if ( ! self::has_left_out() ) {
@@ -162,7 +162,7 @@ final class Lifecycle {
 	private static function has_left_out(): bool {
 		global $wpdb;
 		$table = Entries::table();
-		return (bool) $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table} LIKE %s", 'left_out' ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- our table, a migration.
+		return (bool) $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, 'left_out' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- our table, a migration.
 	}
 
 	/**
@@ -225,7 +225,7 @@ final class Lifecycle {
 	private static function uninstall_site( bool $keep_settings ): void {
 		global $wpdb;
 		$table = Entries::table();
-		$wpdb->query( "DROP TABLE IF EXISTS {$table}" ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Our own table name.
+		$wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.SchemaChange -- Our own table name.
 
 		$names = $wpdb->get_col( $wpdb->prepare( "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s", $wpdb->esc_like( 'perfcrm_' ) . '%' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A one-off scan at uninstall.
 		foreach ( $names as $name ) {
@@ -266,16 +266,16 @@ final class Lifecycle {
 		if ( $groups !== $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $wpdb->esc_like( $groups ) ) ) ) { // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A one-off check at uninstall.
 			return;
 		}
-		$group = (int) $wpdb->get_var( $wpdb->prepare( "SELECT group_id FROM {$groups} WHERE slug = %s", self::ACTION_GROUP ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- A one-off read at uninstall.
+		$group = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT group_id FROM %i WHERE slug = %s', $groups, self::ACTION_GROUP ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- A one-off read at uninstall.
 		if ( 0 === $group ) {
 			return;
 		}
 		$actions = $wpdb->prefix . 'actionscheduler_actions';
 		$logs    = $wpdb->prefix . 'actionscheduler_logs';
-		// phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Action Scheduler has no call to delete a group; our own rows, once, at uninstall.
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$logs} WHERE action_id IN ( SELECT action_id FROM {$actions} WHERE group_id = %d )", $group ) );
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$actions} WHERE group_id = %d", $group ) );
-		$wpdb->query( $wpdb->prepare( "DELETE FROM {$groups} WHERE group_id = %d", $group ) );
+		// phpcs:disable WordPress.DB.DirectDatabaseQuery -- Action Scheduler has no call to delete a group; our own rows, once, at uninstall.
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE action_id IN ( SELECT action_id FROM %i WHERE group_id = %d )', $logs, $actions, $group ) );
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE group_id = %d', $actions, $group ) );
+		$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE group_id = %d', $groups, $group ) );
 		// phpcs:enable
 	}
 

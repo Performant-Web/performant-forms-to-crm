@@ -66,6 +66,7 @@ The exit code is 0 when it worked, 1 when the site cannot do it (no CRM connecte
 
 = 0.1.0 =
 * First release.
+* Packaging: the zip leaves out developer config (.npmrc, .yarnrc, .gitmodules), lock files and an internal review note.
 * Connect HubSpot with your private app's access token, or Pipedrive with your personal API token and company address. Nothing is sent before you press Connect. Disconnect keeps your mappings and entries; switching CRM asks first.
 * Supported form plugins: Contact Form 7, WPForms (Lite included), Fluent Forms, Formidable Forms and Ninja Forms. Each accepted submission of a mapped form is saved as an entry at once. A problem on our side never changes the form's own result.
 * Map up to 30 CRM fields per form, the email field, an optional consent checkbox, and what to do when the contact already exists (leave it unchanged, or update it). Files, passwords, payment and card fields and captchas are never offered.
