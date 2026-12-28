@@ -15,9 +15,9 @@
 
 ## 1. One-liner
 
-Send Contact Form 7, WPForms and Fluent Forms entries to HubSpot or Pipedrive. Each entry shows as sent, waiting or failed, with the reason.
+Send Contact Form 7, WPForms, Fluent Forms, Formidable Forms and Ninja Forms entries to HubSpot or Pipedrive. Each entry shows as sent, waiting or failed, with the reason.
 
-(140 characters.)
+(171 characters.)
 
 ## 2. The problem and who has it
 
@@ -57,12 +57,12 @@ From 163 one- and two-star reviews of the category's top plugins, keyword-tagged
 
 | Their free version | Ours | Where |
 | --- | --- | --- |
-| Contact Form 7 and WPForms | v0.1, plus Fluent Forms | F2, F3 |
-| Elementor Forms, Ninja Forms, Formidable Forms, "many other" form plugins | later, one integration at a time | §7 |
+| Contact Form 7 and WPForms | v0.1, plus Fluent Forms, Formidable Forms and Ninja Forms | F2, F3, F8 |
+| Elementor Forms, "many other" form plugins | later, one integration at a time | §7 |
 | Connects with OAuth 2.0 or a HubSpot API key; the owner's own HubSpot app | v0.1: the access token of the owner's own HubSpot app, pasted in; no sign-in flow | F1 |
 | Choose the HubSpot object (contact, ticket and others) | v0.1: contacts; other objects later | F4, §7 |
-| Map form fields to the object's fields, any number | v0.1: up to 30 fields per form, to the contact's text fields; other field types later | F2 |
-| Filter submissions by what the visitor entered | v0.1: one rule per form, "only when this box is ticked"; other rules later | F2 |
+| Map form fields to the object's fields, any number | v0.1: up to 30 fields per form, to the contact's text, number, date, dropdown, multiple-choice and yes/no fields; a value that does not fit is left out, never sent wrong | F2, F9 |
+| Filter submissions by what the visitor entered | v0.1: the "only when this box is ticked" box, and up to 5 rules per form (is, is not, contains, does not contain, is empty, is not empty) | F2, F10 |
 | Send on submission, or by hand later | v0.1: sent in the background as soon as the site's scheduler runs; Resend by hand | F4, F5 |
 | A log of each submission, sent or not, with resend | v0.1 | F5 |
 | Extra form fields added to the record as a note | later | §7 |
@@ -74,14 +74,11 @@ From 163 one- and two-star reviews of the category's top plugins, keyword-tagged
 | *Paid version:* campaign parameters (UTM, gclid) recorded with the entry | later | §7 |
 | *Paid version:* visitor geolocation; email and phone lookup services | not doing: each sends the visitor's details to one more company | §7 |
 
-**Parity, v0.2.** The rows above that say *later* and are not Pro candidates, written as v0.2 features. The v0.1 rows are unchanged.
+**Parity, later.** The rows that are not Pro candidates and are still open after v0.1 (only the Elementor Forms and other form plugins, and the CRM objects other than contacts, see §7).
 
 | Their free version | Ours | Where |
 | --- | --- | --- |
-| Ninja Forms, Formidable Forms | **v0.2**: one integration each | F8 |
-| Map form fields to the object's fields, any number | **v0.2**: dropdown, multiple-choice, checkbox, number and date fields of the CRM contact, besides text | F9 |
-| Filter submissions by what the visitor entered | **v0.2**: up to 5 rules per form (is, is not, contains, does not contain, is empty, is not empty), beside the v0.1 box | F10 |
-| *Paid version:* deals, lists, workflows, owners; campaign parameters (UTM, gclid) | stay Pro candidates (§7); not in v0.2 | §7 |
+| *Paid version:* deals, lists, workflows, owners; campaign parameters (UTM, gclid) | stay Pro candidates (§7); not in this release | §7 |
 
 ## 5. Search keywords
 
@@ -113,11 +110,11 @@ On top of STANDARDS §1. Checked against §4: none leaves the product behind the
 | Capability | In v0.1 |
 | --- | --- |
 | Connect one CRM: HubSpot or Pipedrive, with a token from the owner's own account | yes |
-| Map the fields of Contact Form 7, WPForms and Fluent Forms forms to the CRM contact's text fields, custom ones included | yes, up to 50 forms and 30 fields a form |
+| Map the fields of Contact Form 7, WPForms, Fluent Forms, Formidable Forms and Ninja Forms forms to the CRM contact's text, number, date, dropdown, multiple-choice and yes/no fields, custom ones included | yes, up to 50 forms and 30 fields a form |
 | Create the contact; when the email address is already in the CRM, leave the contact unchanged or, if the owner chooses so for that form, update it | yes |
 | Send in the background, with automatic retries and pauses | yes |
 | A list of every entry with its state, the CRM's answer, the fix, Resend and Delete | yes, 30 days by default, up to 10,000 entries |
-| "Only send when this box is ticked", per form | yes |
+| "Only send when" rules, per form: the consent box, and up to 5 rules | yes |
 | An email to the owner when entries fail or the connection breaks | yes, when the owner switches it on |
 | WordPress's privacy export and erase tools; WP-CLI; Copy diagnostics; Site Health info | yes |
 
@@ -126,7 +123,6 @@ The plugin does the whole job for one site and one CRM, and all of it is free: n
 **Not doing (v1), and why:**
 - **More form plugins: Gravity Forms and Elementor Forms** (later: each needs a paid plugin, which CI can't install or test), **and more CRMs (Zoho, Salesforce).** Each is one more integration to build and test against recorded answers. Later, in the order support requests ask for them. Salesforce and Zoho sign in with OAuth, which needs its own design.
 - **Records other than contacts** (deals, leads, companies, tickets, tasks, notes, lists, owners). v0.1 works on one contact per entry. A note carrying the unmapped fields, and the company, task and ticket, are later too: each needs recordings from real CRM accounts first.
-- **CRM fields that aren't text** (dropdowns, checkboxes, dates, numbers). A wrong value there makes the CRM refuse the whole contact; they need per-type conversion and tests. Later.
 - **Two CRMs at once, or rules that pick a CRM per entry.** One connection keeps the entry's state unambiguous.
 - **Files.** Never sent (Must never 8).
 - **Campaign parameters, the page address, the visitor's IP address.** Not captured in v0.1; only what the visitor typed into mapped fields is sent.
@@ -134,15 +130,7 @@ The plugin does the whole job for one site and one CRM, and all of it is free: n
 - **Deleting or changing a contact in the CRM from the site**, the erase tool included: v0.1 only creates and updates. The erase tool removes what is stored on the site and says that the CRM's copy must be removed in the CRM (F6).
 - **Storing entries as a general "form database".** The table exists to deliver entries, not to browse them: values are deleted on delivery.
 
-**Scope, v0.2.** Added to the table above; every line is marked **v0.2**. Each one needs no outside connection beyond the CRM host the owner already connected, no dependency and no new kind of personal data: what is read, stored and sent is still only what the owner named in the form's mapping.
-
-| Capability | In v0.2 |
-| --- | --- |
-| Ninja Forms and Formidable Forms, mapped like the first three | **v0.2** (F8) |
-| CRM fields that are dropdowns, multiple choices, checkboxes, numbers or dates, with a conversion per kind; a value that does not fit is left out, never sent wrong | **v0.2** (F9) |
-| Up to 5 "only send when" rules per form | **v0.2** (F10) |
-
-**Not in v0.2:** Gravity Forms and Elementor Forms (later: paid plugins CI can't install); the note, company, task and ticket (later: they need recordings from real CRM accounts first); more CRMs (Zoho, Salesforce: the reasons above stand); deals, lists, workflows, owners and campaign parameters; everything else in the v0.1 list above.
+**Not yet:** Gravity Forms and Elementor Forms (later: paid plugins CI can't install); the note, company, task and ticket (later: they need recordings from real CRM accounts first); more CRMs (Zoho, Salesforce: the reasons above stand); deals, lists, workflows, owners and campaign parameters; everything else in the v0.1 list above.
 
 ## 8. User flows and acceptance criteria
 
@@ -229,7 +217,7 @@ States on the Forms tab:
 | State | Shown |
 | --- | --- |
 | Not connected | "Connect your CRM first", with a link to the Connection tab; no list of forms; mappings kept from an earlier connection are listed with a Delete action only |
-| None of the three form plugins is active | "No supported form plugin is active. This version works with Contact Form 7, WPForms and Fluent Forms." |
+| None of the three form plugins is active | "No supported form plugin is active. This version works with Contact Form 7, WPForms, Fluent Forms, Ninja Forms and Formidable Forms." |
 | A form plugin is active and has no forms | "No forms found in <plugin>." |
 | A mapping's form plugin is inactive, or its form was deleted | the mapping stays listed with "<plugin> is not active" or "Form not found", and a Delete action; nothing is captured for it |
 | A mapped CRM field is no longer in the field list (after Refresh fields) | the row is marked "This field no longer exists in <CRM>" and the form shows "Needs attention"; entries are still sent, without that field |
