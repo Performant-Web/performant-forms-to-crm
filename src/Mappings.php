@@ -69,6 +69,10 @@ final class Mappings {
 		if ( ! Connection::is_connected() || null === $crm ) {
 			return new WP_Error( 'perfcrm_not_connected', __( 'Connect your CRM first.', 'performant-forms-to-crm' ), array( 'status' => 409 ) );
 		}
+		$wrong = self::wrong_type( $input );
+		if ( null !== $wrong ) {
+			return self::invalid( $wrong, __( 'That value is not the kind this field takes.', 'performant-forms-to-crm' ) );
+		}
 		$source  = (string) ( $input['source'] ?? '' );
 		$form_id = (int) ( $input['form_id'] ?? 0 );
 		$fields  = self::form_fields( $source, $form_id );
@@ -103,6 +107,31 @@ final class Mappings {
 		$all[ $key ] = $mapping;
 		update_option( Connection::MAPPINGS, $all, false );
 		return $mapping;
+	}
+
+	/**
+	 * The first input of a save that is not the kind it takes (a list where a text is, text where a list is), or null.
+	 *
+	 * @param array<string, mixed> $input The request's parameters.
+	 */
+	private static function wrong_type( array $input ): ?string {
+		foreach ( array( 'source', 'form_id', 'email_field', 'existing', 'consent_field', 'on' ) as $key ) {
+			if ( isset( $input[ $key ] ) && ! is_scalar( $input[ $key ] ) ) {
+				return $key;
+			}
+		}
+		foreach ( array( 'pairs', 'rules' ) as $key ) {
+			if ( isset( $input[ $key ] ) && ! is_array( $input[ $key ] ) ) {
+				return $key;
+			}
+			foreach ( (array) ( $input[ $key ] ?? array() ) as $i => $item ) {
+				$bad = ! is_array( $item ) || array() !== array_filter( array_intersect_key( $item, array_flip( array( 'crm_field', 'form_field', 'op' ) ) ), static fn( $v ) => ! is_scalar( $v ) );
+				if ( $bad ) {
+					return "$key.$i";
+				}
+			}
+		}
+		return null;
 	}
 
 	/**
