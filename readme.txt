@@ -7,11 +7,17 @@ Stable tag: 0.1.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
-Send Contact Form 7, WPForms and Fluent Forms entries to HubSpot or Pipedrive. Each entry shows as sent, waiting or failed, with the reason.
+Send Contact Form 7, WPForms, Fluent Forms, Formidable and Ninja Forms entries to HubSpot or Pipedrive. Each entry shows as sent, waiting or failed.
 
 == Description ==
 
 Performant Forms to CRM is in development and not yet released.
+
+It sends each accepted submission of a form you map to HubSpot or Pipedrive as a contact, in the background, so the visitor never waits for the CRM. The form plugin's own result never changes. The Entries tab shows whether each entry was sent, is waiting or failed, and why; an entry's values are deleted once the CRM confirms it.
+
+* Nothing is sent before you connect a CRM, and only the fields you map are sent. Files, passwords and card details are never sent.
+* There is no account with us and no key of ours: the plugin talks to your CRM only.
+* One CRM at a time, one contact per entry (deals, companies and tickets are not created).
 
 == External services ==
 
@@ -59,30 +65,29 @@ The exit code is 0 when it worked, 1 when the site cannot do it (no CRM connecte
 == Changelog ==
 
 = 0.1.0 =
-* In development.
-* Number, date, dropdown, multiple-choice and yes/no CRM fields: each value is converted to the field's kind before it is sent ("1 250,5" becomes 1250.5; a dropdown matches an option's label or value; "No", "0", "false" and "off" mean no). A value that does not fit is left out of the request instead of making the CRM refuse the contact; the entry is still sent, and the Entries tab lists "Left out: <field labels>" (the field names only, never the values). The privacy export lists them as "Fields left out". A number with more than 15 digits is left out, and a number is sent as plain digits (HubSpot gets "1234567890.12345" and "0.0000001", never an exponent or a rounded value). A multiple-choice value keeps the items that match an option and drops the rest.
-* Rules (server side): a form's mapping can hold up to 5 "only send when" rules; an entry that fails one is listed as "Not sent: a rule did not match", and the Forms tab flags a rule whose field is gone from the form, saying "A rule's field no longer exists in this form".
-* The mapping editor has an "Only send when" section: add up to 5 rules (is, is not, contains, does not contain, is empty, is not empty), all of which must match. A rule whose field was removed from the form is flagged, so it can be changed or removed.
-* Upgrade: the entries table gains a `left_out` column, and Refresh fields now keeps each CRM field's kind (text, number, date, choice, multi, yes/no) and options. Nothing is sent differently yet.
-* The mapping editor offers every kind of CRM field (text, number, date, dropdown, multiple choice, yes/no), shows each field's kind, and notes what a date or a dropdown needs. With a field list fetched by an older version it offers text fields only and says "Refresh fields to map more field types".
-* The Entries table on a phone (390 px) shows each entry's email as its primary column, with its state under it and the Resend and Delete links, so a failed entry is recognisable without opening its row.
-* The status header reads "1 entry" and "1 form" in the singular, and the retry line reads "1 entry will be tried again".
-* Copy diagnostics: the theme's name and version (not only its slug); a missing entries table is said on the screen, not shown as zero entries; network-active plugins are listed on multisite, marked (network).
-* WP-CLI: `wp performant-crm status`, `list`, `send` and `resend`, with exit codes 0, 1 and 2.
-* The privacy-policy text is built only where WordPress can show it, so other admin screens run no query of ours.
-* Activation creates the entries table; uninstall removes the table, the options and the scheduled jobs (with their Action Scheduler records) on every site ("Keep settings" keeps the mappings and the settings).
-* Connect HubSpot with your private app's access token: one request loads the contact fields; Disconnect keeps mappings and entries; switching CRM asks first. REST routes `performant-crm/v1/connection` and `/fields/refresh`.
-* Contact Form 7: each accepted submission of a mapped form is stored as an entry waiting to be sent, during the submission and without contacting the CRM; an unticked consent box, an invalid email address or the `perfcrm_should_send` filter store a skipped entry without the address or the values. A failure of ours never changes the form's own result.
-* WPForms (Lite included): its forms and fields can be mapped, and each accepted submission is captured like Contact Form 7's. File, password, payment, card and captcha fields are never offered.
-* Sending to HubSpot in the background: up to 20 entries or 20 seconds a run, one at a time. Each entry creates the contact, or updates it by email when the mapping says so; the values are deleted once HubSpot confirms. Temporary errors retry after 5 minutes, 30 minutes, 2 hours and 12 hours, then give up; a refused entry is kept with HubSpot's message; a rejected token or missing permission stops sending until you reconnect; HubSpot's rate limit pauses sending for 1 to 60 minutes. "Send now" (`POST performant-crm/v1/send`) runs one batch at once. Filter `perfcrm_request_properties`; actions `perfcrm_entry_sent` and `perfcrm_entry_failed`.
-* Tools → Forms to CRM: the status header (red, amber, green or grey: table missing, connection broken, entries that failed, a pause, a scheduler that has not run, retries, no form mapped yet, or what was sent), and the Connection tab to connect HubSpot, refresh its fields or disconnect. `GET performant-crm/v1/status` returns the header and the counts. The screen's script and stylesheet load on that screen only.
-* Entries tab: the status header no longer repeats "Resend all failed"; the button above the list (with its count) is the one offered there.
-* Entries tab: every entry in a list, 50 a page, newest first, with its state, tries and the CRM's message; filter by state or form, search by exact email address; Resend and Delete for one row or several, and "Resend all failed" and "Delete all failed". No submitted values are shown.
-* Resend and Delete entries: `POST performant-crm/v1/entries/resend` puts up to 50 failed, retrying or waiting entries (or every failed one) back in the queue to be sent now, with the current mapping; `POST performant-crm/v1/entries/delete` deletes up to 50 entries, or every failed one, at once and for good.
-* WordPress's privacy tools (Tools → Export Personal Data and Erase Personal Data) export and erase a person's entries by email address, 100 at a time; erasing says when entries were sent to the CRM, whose copy must be removed in the CRM. The Privacy Policy Guide gets text naming the connected CRM, what is sent to it and how long entries are kept.
-* The Forms tab lists every Contact Form 7 form as "Not mapped", "On" or "Off" (with "Needs attention" when a mapped field is gone), and the mapping editor maps the email field, up to 30 "CRM field ← form field" rows (custom and phone fields included; file, password and payment fields are never offered), one consent checkbox and what to do with an existing contact. Mappings can be deleted; while not connected, kept mappings are listed with Delete only.
-* Status header: a red line when undelivered entries were deleted at the limit or after the retention period (Dismiss clears it), and an amber line when forms need attention. The screen's foot has "Keep settings when the plugin is deleted" and how long entries are kept (7, 30 or 90 days). `POST performant-crm/v1/settings` saves them.
-* Fluent Forms: its published forms and their inputs can be mapped, and each finished submission of a mapped form is stored like a Contact Form 7 one; a name input is sent as "First Last", and submissions Fluent Forms stores as spam are never captured. Files, images, passwords, payment fields and captchas are never offered.
-* Formidable Forms: its published forms and their fields can be mapped, and each submitted entry of a mapped form (never a draft or one stored as spam) is stored like a Contact Form 7 one; a name field is sent as "First Last". Files, passwords, payment and card fields and captchas are never offered.
-* Ninja Forms: its forms and their fields can be mapped, and each finished submission of a mapped form is stored like a Contact Form 7 one; a submission Ninja Forms refuses (a field that fails validation, a filled honeypot, Akismet or a captcha) is never captured. Files, passwords, payment and card fields and captchas are never offered.
-* Alert email, off by default: on the Entries and Connection tabs, "Email me when entries fail or the connection breaks" and the address to send to (empty means the site's admin address). After a batch that leaves entries failed or breaks the connection, one email through `wp_mail`, at most one a day, with the status line and a link to the screen; never an entry's address, values or the token. `POST performant-crm/v1/settings` takes `alert_on` and `alert_email`.
+* First release.
+* Connect HubSpot with your private app's access token, or Pipedrive with your personal API token and company address. Nothing is sent before you press Connect. Disconnect keeps your mappings and entries; switching CRM asks first.
+* Supported form plugins: Contact Form 7, WPForms (Lite included), Fluent Forms, Formidable Forms and Ninja Forms. Each accepted submission of a mapped form is saved as an entry at once. A problem on our side never changes the form's own result.
+* Map up to 30 CRM fields per form, the email field, an optional consent checkbox, and what to do when the contact already exists (leave it unchanged, or update it). Files, passwords, payment and card fields and captchas are never offered.
+* Text, number, date, dropdown, multiple-choice and yes/no CRM fields are supported. Each value is converted before it is sent: "1 250,5" becomes 1250.5, a dropdown matches an option's label or value, and "No", "0", "false" and "off" mean no. A value that does not fit is left out of the request instead of making the CRM refuse the contact. The entry is still sent, and the Entries tab lists the fields left out by name (never their values). A number with more than 15 digits is left out rather than rounded.
+* "Only send when": up to 5 rules per form (is, is not, contains, does not contain, is empty, is not empty), all of which must match. An entry that fails a rule is listed as "Not sent: a rule did not match". A rule whose field was removed from the form is flagged so you can change or remove it.
+* Sending runs in the background, up to 20 entries or 20 seconds at a time, one at a time. Temporary errors are tried again after 5 minutes, 30 minutes, 2 hours and 12 hours, then given up. A refused entry keeps the CRM's message. A rejected token or missing permission pauses sending until you reconnect. A CRM rate limit pauses sending for 1 to 60 minutes, then it resumes by itself. "Send now" and Resend start the same job at once.
+* Entries tab: every entry, 50 a page, newest first, with its state, tries and the CRM's message. Filter by state or form, search by exact email address, and Resend or Delete one or several entries. "Resend all failed" and "Delete all failed" work on every failed entry. No submitted values are shown in the list. On a phone the email, its state, Resend and Delete are shown together.
+* Forms tab: every form of a supported plugin, as "Not mapped", "On" or "Off", with "Needs attention" when a mapped field has gone.
+* Connection tab: connect, refresh the CRM's fields, or disconnect.
+* Status header (Tools → Forms to CRM): red, amber, green or grey, saying what needs attention, whether the connection is broken, whether sending is paused, and what was sent.
+* Entries are kept for 7, 30 or 90 days (30 by default) and then deleted, whatever their state. Undelivered entries that were deleted at the limit or by the retention period are reported in the status header until you dismiss it.
+* Optional alert email, off by default: when entries fail or the connection breaks, at most one email a day to the address you choose (the site's admin address by default). It names no entry's email address, values or token.
+* WordPress's privacy tools (Tools → Export Personal Data and Erase Personal Data) export and erase a person's entries by email address. Erasing does not remove a copy already sent to your CRM: remove it in the CRM too. The Privacy Policy Guide gets text naming the connected CRM and how long entries are kept.
+* WP-CLI: `wp performant-crm status`, `list`, `send` and `resend`. `list` never shows email addresses or field values. Exit codes: 0 when it worked, 1 when the site cannot do it, 2 for a wrong argument.
+* Copy diagnostics (Tools → Forms to CRM, at the foot of the screen) copies versions and counts only: no token, no email address and no CRM message text.
+* Uninstall removes the entries table, the settings and the scheduled jobs on every site of a multisite network. "Keep settings when the plugin is deleted" keeps your mappings and settings.
+
+== Developers ==
+
+* REST namespace `performant-crm/v1`, for logged-in users who can manage options: `connection`, `fields/refresh`, `status`, `send`, `entries/resend`, `entries/delete`, `settings`, `mappings`, and `forms/<source>/<form_id>/fields`.
+* Filter `perfcrm_request_properties`: change the properties sent to the CRM for one entry.
+* Filter `perfcrm_should_send`: return false to store a submission as skipped instead of sending it.
+* Filter `perfcrm_capability`: the capability needed for the screens and routes (default `manage_options`).
+* Filter `perfcrm_max_entries`: the number of entries kept (default 10,000).
+* Actions `perfcrm_entry_sent` and `perfcrm_entry_failed`, run after each entry's outcome.
