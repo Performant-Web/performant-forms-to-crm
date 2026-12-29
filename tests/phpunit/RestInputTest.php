@@ -115,9 +115,13 @@ class RestInputTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Malformed connection bodies.
+	 * Malformed connection bodies, each with the one code it must get.
 	 *
-	 * @return array<string, array{0: array<string, mixed>}>
+	 * A non-string or non-boolean value is refused by the REST args (rest_invalid_param). A missing
+	 * argument reaches the handler as an empty value, which Connection refuses (perfcrm_bad_input),
+	 * as does a value the plugin checks itself: an unknown CRM, a short token, a missing firm.
+	 *
+	 * @return array<string, array{0: array<string, mixed>, 1: string}>
 	 */
 	public static function bad_connections(): array {
 		$token = 'test-token-xxxxxxxxxxxxxxxxxxxx';
@@ -127,12 +131,14 @@ class RestInputTest extends WP_UnitTestCase {
 					'crm'   => 'hubspot',
 					'token' => array( 'a' ),
 				),
+				'rest_invalid_param',
 			),
 			'object crm'        => array(
 				array(
 					'crm'   => array( 'x' => 1 ),
 					'token' => $token,
 				),
+				'rest_invalid_param',
 			),
 			'array company'     => array(
 				array(
@@ -140,6 +146,7 @@ class RestInputTest extends WP_UnitTestCase {
 					'token'   => $token,
 					'company' => array( 'acme' ),
 				),
+				'rest_invalid_param',
 			),
 			'string confirm'    => array(
 				array(
@@ -147,26 +154,30 @@ class RestInputTest extends WP_UnitTestCase {
 					'token'          => $token,
 					'confirm_switch' => array( 1 ),
 				),
+				'rest_invalid_param',
 			),
-			'missing token'     => array( array( 'crm' => 'hubspot' ) ),
-			'missing crm'       => array( array( 'token' => $token ) ),
+			'missing token'     => array( array( 'crm' => 'hubspot' ), 'perfcrm_bad_input' ),
+			'missing crm'       => array( array( 'token' => $token ), 'perfcrm_bad_input' ),
 			'unknown crm'       => array(
 				array(
 					'crm'   => 'salesforce',
 					'token' => $token,
 				),
+				'perfcrm_bad_input',
 			),
 			'short token'       => array(
 				array(
 					'crm'   => 'hubspot',
 					'token' => 'abc',
 				),
+				'perfcrm_bad_input',
 			),
 			'pipedrive no firm' => array(
 				array(
 					'crm'   => 'pipedrive',
 					'token' => $token,
 				),
+				'perfcrm_bad_input',
 			),
 		);
 	}
@@ -176,13 +187,18 @@ class RestInputTest extends WP_UnitTestCase {
 	 *
 	 * @dataProvider bad_connections
 	 * @param array<string, mixed> $body Body.
+	 * @param string               $code The one error code this body gets.
 	 */
-	public function test_connection_refuses_a_malformed_body( array $body ): void {
-		$this->assert_refused( fn() => $this->post( '/connection', $body ), array( 'rest_invalid_json', 'rest_invalid_param', 'rest_missing_callback_param', 'perfcrm_bad_input', 'perfcrm_invalid_input' ) );
+	public function test_connection_refuses_a_malformed_body( array $body, string $code ): void {
+		$this->assert_refused( fn() => $this->post( '/connection', $body ), array( $code ) );
 	}
 
+	/**
+	 * Two codes are accepted: rest_invalid_json, and the handler's own perfcrm_bad_input. The pinned
+	 * core decides which one fires for a body it cannot decode, so the test does not pick one.
+	 */
 	public function test_connection_refuses_a_body_that_is_not_json(): void {
-		$this->assert_refused( fn() => $this->raw( 'POST', '/connection', '{not json' ), array( 'rest_invalid_json', 'rest_invalid_param', 'rest_missing_callback_param', 'perfcrm_bad_input', 'perfcrm_invalid_input' ) );
+		$this->assert_refused( fn() => $this->raw( 'POST', '/connection', '{not json' ), array( 'rest_invalid_json', 'perfcrm_bad_input' ) );
 	}
 
 	/**
