@@ -1,4 +1,5 @@
 === Performant Forms to CRM ===
+Contributors: performantweb
 Tags: crm, hubspot, pipedrive, contact form 7, wpforms
 Requires at least: 6.8
 Tested up to: 7.2
