@@ -58,8 +58,7 @@ class FormsTest extends WP_UnitTestCase {
 	 * Clear Contact Form 7's submission singleton.
 	 */
 	private function reset_submission(): void {
-		$property = new ReflectionProperty( 'WPCF7_Submission', 'instance' );
-		$property->setAccessible( true );
+		$property = perfcrm_accessible( new ReflectionProperty( 'WPCF7_Submission', 'instance' ) );
 		$property->setValue( null, null );
 	}
 

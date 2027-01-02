@@ -212,8 +212,7 @@ class LargeFixtureTest extends WP_UnitTestCase {
 			'your-email'      => 'ada@example.com',
 		);
 		$_POST    = $post; // phpcs:ignore WordPress.Security.NonceVerification
-		$property = new ReflectionProperty( 'WPCF7_Submission', 'instance' );
-		$property->setAccessible( true );
+		$property = perfcrm_accessible( new ReflectionProperty( 'WPCF7_Submission', 'instance' ) );
 		$property->setValue( null, null );
 		$request = new WP_REST_Request( 'POST', "/contact-form-7/v1/contact-forms/{$id}/feedback" );
 		$request->set_header( 'content-type', 'multipart/form-data' );
