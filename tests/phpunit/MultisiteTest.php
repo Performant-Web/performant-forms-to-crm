@@ -177,8 +177,7 @@ class MultisiteTest extends WP_UnitTestCase {
 			'your-email'      => 'ada@example.com',
 		);
 		$_POST = $post; // phpcs:ignore WordPress.Security.NonceVerification
-		$prop  = new ReflectionProperty( 'WPCF7_Submission', 'instance' );
-		$prop->setAccessible( true );
+		$prop  = perfcrm_accessible( new ReflectionProperty( 'WPCF7_Submission', 'instance' ) );
 		$prop->setValue( null, null );
 		$request = new WP_REST_Request( 'POST', "/contact-form-7/v1/contact-forms/{$id}/feedback" );
 		$request->set_header( 'content-type', 'multipart/form-data' );

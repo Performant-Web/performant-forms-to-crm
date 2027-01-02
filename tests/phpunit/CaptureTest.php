@@ -83,8 +83,7 @@ class CaptureTest extends WP_UnitTestCase {
 	 * Contact Form 7 keeps one submission per request.
 	 */
 	private function reset_submission(): void {
-		$property = new ReflectionProperty( 'WPCF7_Submission', 'instance' );
-		$property->setAccessible( true );
+		$property = perfcrm_accessible( new ReflectionProperty( 'WPCF7_Submission', 'instance' ) );
 		$property->setValue( null, null );
 	}
 
