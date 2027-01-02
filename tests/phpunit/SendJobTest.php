@@ -155,7 +155,8 @@ class SendJobTest extends WP_UnitTestCase {
 
 	public function test_25_due_send_in_batches_of_20(): void {
 		$this->queue_many( 25 );
-		$this->assertLessThanOrEqual( Clock::now(), $this->run_job() );
+		$next = $this->run_job();
+		$this->assertLessThanOrEqual( Clock::now(), $next );
 		$this->assertCount( 20, $this->requests() );
 		$this->assertNull( $this->run_job() );
 		$this->assertCount( 25, $this->requests() );
